@@ -10,8 +10,7 @@ namespace ArtOfRallyMultijugador
     public sealed partial class Mp
     {
         KitScreen entryScreen;
-        KitButton entryInvite, entryCreate, entryJoin, entryPaste;
-        KitInput entryCode;
+        KitButton entryInvite, entryCreate;
         Text entryStatus;
         readonly KitConfirm confirm = new KitConfirm();
         string entryNavKey;
@@ -29,7 +28,10 @@ namespace ArtOfRallyMultijugador
             return t;
         }
 
-        // ------------------------------------------------------------ crear o unirse
+        // ------------------------------------------------------------ crear o entrar
+
+        KitList entryRooms;
+        readonly List<FriendEntry> entryRoomList = new List<FriendEntry>();
 
         void BuildEntryScreen()
         {
@@ -40,20 +42,13 @@ namespace ArtOfRallyMultijugador
             KitScreen.Space(col, 20f);
             entryInvite = KitButton.Create(col, "unirse a la invitación", () => { AcceptPendingInvite(); });
             entryCreate = KitButton.Create(col, "crear sala", CreateLobby);
-            KitScreen.Space(col, 20f);
-            Line(col, Kit.TextKind.Info, "¿Te han pasado un código? Escríbelo aquí:", 1000f, 40f);
-            entryCode = KitInput.Create(col, "código de sala", 16, code => JoinByCode(code));
-            entryCode.Filter = c =>
-            {
-                c = char.ToUpperInvariant(c);
-                return c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' ? c : '\0';
-            };
-            entryJoin = KitButton.Create(col, "unirse con el código", () => JoinByCode(entryCode.Text));
-            entryPaste = KitButton.Create(col, "pegar código", () =>
-                entryCode.Text = (GUIUtility.systemCopyBuffer ?? "").Trim().ToUpperInvariant());
+            KitScreen.Space(col, 30f);
+            Line(col, Kit.TextKind.Header, "salas de tus amigos", 700f, 40f);
+            entryRooms = KitList.Create(col, "Salas", 700f, 8);
+            entryRooms.SetEmptyText("Ninguno de tus amigos tiene una sala abierta ahora mismo.");
             KitScreen.Space(col, 20f);
             entryStatus = Line(col, Kit.TextKind.Info, "", 1000f, 80f);
-            s.Pushed = () => { Error = null; entryNavKey = null; };
+            s.Pushed = () => { Error = null; entryNavKey = null; ForceFriendsRefresh(); };
             entryScreen = s;
         }
 
@@ -66,19 +61,42 @@ namespace ArtOfRallyMultijugador
             bool can = SteamReady && !Busy;
             entryInvite.SetEnabled(can);
             entryCreate.SetEnabled(can);
-            entryJoin.SetEnabled(can && !string.IsNullOrEmpty(entryCode.Text));
-            entryPaste.SetEnabled(can);
-            entryCode.Field.interactable = can;
+
+            // Salas de amigos (solo las del mod; Steam informa de la sala de cada amigo).
+            entryRoomList.Clear();
+            foreach (var f in Friends)
+                if (f.Lobby != CSteamID.Nil && !string.IsNullOrEmpty(SteamMatchmaking.GetLobbyData(f.Lobby, DataKey)))
+                    entryRoomList.Add(f);
+            entryRooms.Resize(entryRoomList.Count, true);
+            for (int i = 0; i < entryRoomList.Count; i++)
+            {
+                var f = entryRoomList[i];
+                var row = entryRooms.Rows[i];
+                row.SetWidths(0f, 330f, 200f, 120f, 0f);
+                bool sameVersion = SteamMatchmaking.GetLobbyData(f.Lobby, DataKey) == Plugin.ProtocolVersion.ToString();
+                int.TryParse(SteamMatchmaking.GetLobbyData(f.Lobby, MembersKey), out int n);
+                bool racing = SteamMatchmaking.GetLobbyData(f.Lobby, RaceKey) == "1";
+                bool full = n >= MaxPlayers;
+                string detail = (n > 0 ? n + "/" + MaxPlayers + " pilotos" : "sala") + (racing ? " · en carrera" : "");
+                string action = !sameVersion ? "otra versión" : full ? "llena" : "entrar";
+                row.Set(null, f.Name, detail, action);
+                row.interactable = can && sameVersion && !full;
+                var lobby = f.Lobby;
+                row.Submitted = () => JoinLobby(lobby);
+            }
 
             entryStatus.text = !SteamReady ? "Steam no está disponible. Este mod necesita la versión de Steam del juego."
                              : !string.IsNullOrEmpty(Error) ? Error
-                             : Status ?? "También puedes aceptar una invitación desde Steam.";
+                             : Status ?? "";
 
             // Navegación: se rehace solo cuando cambia lo que se puede seleccionar.
-            string key = invite + "|" + can + "|" + entryJoin.interactable;
-            if (key == entryNavKey) return;
-            entryNavKey = key;
-            KitScreen.LinkVertical(new Selectable[] { entryInvite, entryCreate, entryCode.Field, entryJoin, entryPaste });
+            var items = new List<Selectable> { entryInvite, entryCreate };
+            for (int i = 0; i < entryRoomList.Count; i++) items.Add(entryRooms.Rows[i]);
+            var key = new System.Text.StringBuilder();
+            foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
+            if (key.ToString() == entryNavKey) return;
+            entryNavKey = key.ToString();
+            KitScreen.LinkVertical(items);
         }
 
         /// <summary>Abre la pantalla de entrada (o pasa a ella si ya hay otra del mod abierta).</summary>
