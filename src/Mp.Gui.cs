@@ -369,7 +369,9 @@ namespace ArtOfRallyMultijugador
         {
             if (!InRoom) return;
             var em = ExistingEventManager();
-            DrawNameTags(em);
+            // Los nombres sobre los coches solo con la carrera en marcha: antes de la salida, en la
+            // pausa o en los resultados se solaparían con los menús del juego.
+            if (em != null && em.status == EventStatusEnums.EventStatus.UNDERWAY) DrawNameTags(em);
 
             var standings = Standings();
             if (standings.Count == 0) return;
