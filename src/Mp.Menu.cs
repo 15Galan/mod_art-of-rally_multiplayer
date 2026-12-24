@@ -39,7 +39,7 @@ namespace ArtOfRallyMultijugador
             return panels.Peek();
         }
 
-        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel;
+        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel || EntryScreenOpen;
         internal bool OnMainPanel => panels && TopPanel() == panels.MainPanel;
         bool OnTimeAttackPanel => panels && TopPanel() == panels.TimeAttackPanel;
 
@@ -62,7 +62,10 @@ namespace ArtOfRallyMultijugador
                 lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = open;
 
             var top = TopPanel();
-            bool idle = top == panels.MainPanel || top == lobbyPanel;
+            bool idle = top == panels.MainPanel || top == lobbyPanel || entryScreen && top == entryScreen.Panel;
+            TickEntryScreen();
+            // Al entrar en una sala desde la pantalla de entrada, se pasa a la de la sala.
+            if (InRoom && EntryScreenOpen) panels.PopThenAddPanelAddToHistory(lobbyPanel);
 
             // El anfitrión ha vuelto atrás sin cargar el tramo: se cancela.
             if (IsHost && HostSettingUp && idle)
@@ -113,6 +116,7 @@ namespace ArtOfRallyMultijugador
             if (label && label.font) MenuFont = label.font;
 
             BuildLobbyPanel(main);
+            if (Ui.Kit.Init(panels)) BuildEntryScreen();
             BuildEntry(anchor);
             Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
         }
@@ -220,6 +224,7 @@ namespace ArtOfRallyMultijugador
         internal void OpenLobbyWindow()
         {
             if (!panels || !lobbyPanel) return;
+            if (!InRoom && Ui.Kit.Ready) { ShowEntryScreen(); return; }
             if (TopPanel() == lobbyPanel) return;
             EventSystem.current?.SetSelectedGameObject(null);
             panels.AddPanelAddToHistory(lobbyPanel);
@@ -234,7 +239,7 @@ namespace ArtOfRallyMultijugador
         void OpenTimeAttackFromMenu()
         {
             if (!panels) return;
-            if (TopPanel() == lobbyPanel) panels.GoBack();
+            if (TopPanel() == lobbyPanel || EntryScreenOpen) panels.GoBack();
             if (TopPanel() == panels.TimeAttackPanel) return;
             if (timeAttackButton && timeAttackButton.isActiveAndEnabled)
             {
