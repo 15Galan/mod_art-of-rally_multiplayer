@@ -39,9 +39,7 @@ namespace ArtOfRallyMultijugador
                 {
                     p.Car?.Destroy();
                     var last = p.Buffer[p.Buffer.Count - 1];
-                    Livery livery = null;
-                    if (!string.IsNullOrEmpty(p.LiveryName) || !string.IsNullOrEmpty(p.LiveryPath))
-                        livery = new Livery(p.LiveryName, p.LiveryPath, (Livery.LiveryType)p.LiveryType, p.CarPrefab);
+                    var livery = PeerLivery(p);
                     try
                     {
                         p.Car = RemoteCar.Create(p.CarPrefab, livery, last.Position, last.Rotation, collisions);
@@ -54,8 +52,18 @@ namespace ArtOfRallyMultijugador
                     }
                     if (p.Car == null) continue;
                 }
+                // La librea puede llegar o cambiar después de crear el coche.
+                var current = PeerLivery(p);
+                if (p.Car.Prefab == p.CarPrefab && RemoteCar.LiveryKeyOf(current) != p.Car.LiveryKey)
+                    p.Car.ApplyLivery(p.CarPrefab, current);
                 p.Car.Update(p, now, local);
             }
+        }
+
+        static Livery PeerLivery(Peer p)
+        {
+            if (string.IsNullOrEmpty(p.LiveryName) && string.IsNullOrEmpty(p.LiveryPath)) return null;
+            return new Livery(p.LiveryName, p.LiveryPath, (Livery.LiveryType)p.LiveryType, p.CarPrefab);
         }
 
         void FixedUpdate()

@@ -120,32 +120,50 @@ namespace ArtOfRallyMultijugador
                     wheelsRoot.GetChild(i).localPosition += Vector3.down * 0.1f;
         }
 
-        void ApplyLivery(string prefabName, Livery livery)
+        /// <summary>
+        /// Pinta la carrocería con la librea del piloto. Se usa un MaterialPropertyBlock por
+        /// renderer: tiene prioridad sobre el material (que el juego comparte y modifica para el
+        /// coche local) y se puede volver a aplicar si la librea llega o cambia más tarde.
+        /// </summary>
+        public void ApplyLivery(string prefabName, Livery livery)
         {
+            if (!Root) return;
             Texture tex = null;
+            string source;
             try
             {
                 if (livery != null) tex = livery.LoadLiveryTexture(prefabName);
-                if (tex == null) tex = new Livery(prefabName).LoadLiveryTexture(prefabName);
+                source = livery == null ? "sin datos" : livery.Type + " '" + livery.Name + "'";
             }
-            catch { }
-            var carShader = Shader.Find("Custom/CarShader1");
+            catch (System.Exception e) { source = "error: " + e.Message; }
+            if (tex == null)
+            {
+                try { tex = new Livery(prefabName).LoadLiveryTexture(prefabName); } catch { }
+                source += " -> genérica";
+            }
+
+            int painted = 0;
+            var block = new MaterialPropertyBlock();
             foreach (var r in Root.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var mats = r.materials; // instancias propias: no tocar el material del coche local
-                foreach (var m in mats)
-                {
-                    if (m == null || m.shader == null) continue;
-                    if (carShader != null && m.shader == carShader)
-                    {
-                        bool isWheel = r.gameObject.name.Length == 2 && r.gameObject.name[0] == 'w';
-                        if (tex != null && !isWheel) m.SetTexture(MainTex, tex);
-                        if (m.HasProperty(Dirtyness)) m.SetFloat(Dirtyness, 0.15f);
-                    }
-                }
-                r.materials = mats;
+                var mat = r.sharedMaterial;
+                if (mat == null || mat.shader == null || mat.shader.name != CarShaderName) continue;
+                bool isWheel = r.gameObject.name.Length == 2 && r.gameObject.name[0] == 'w';
+                r.GetPropertyBlock(block);
+                if (tex != null && !isWheel) { block.SetTexture(MainTex, tex); painted++; }
+                if (mat.HasProperty(Dirtyness)) block.SetFloat(Dirtyness, 0.15f);
+                r.SetPropertyBlock(block);
+                block.Clear();
             }
+            LiveryKey = LiveryKeyOf(livery);
+            Plugin.Log.LogInfo($"Librea de coche remoto {prefabName}: {source} (textura {(tex ? tex.name : "ninguna")}, {painted} piezas).");
         }
+
+        const string CarShaderName = "Custom/CarShader1";
+
+        /// <summary>Identifica la librea aplicada, para volver a pintar si cambia.</summary>
+        public string LiveryKey { get; private set; } = "";
+        public static string LiveryKeyOf(Livery l) => l == null ? "" : l.Type + "|" + l.Name + "|" + l.TexturePath;
 
         public void SetCollisions(bool on)
         {
