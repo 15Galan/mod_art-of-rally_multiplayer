@@ -40,6 +40,10 @@ namespace ArtOfRallyMultijugador.Ui
             s.Group = go.AddComponent<CanvasGroup>();
             s.Group.alpha = 0f;
             s.Group.interactable = s.Group.blocksRaycasts = false;
+            // El lienzo del juego no tiene GraphicRaycaster (sus menús apenas usan el ratón):
+            // la pantalla lleva el suyo para que funcionen los clics.
+            go.AddComponent<Canvas>();
+            go.AddComponent<GraphicRaycaster>();
             // Capa invisible que impide hacer clic en el menú que queda detrás.
             var blocker = go.AddComponent<Image>();
             blocker.color = new Color(0f, 0f, 0f, 0f);
