@@ -132,7 +132,7 @@ namespace ArtOfRallyMultijugador
         {
             if (!SteamReady || Busy || InRoom) return;
             Busy = true; Error = null; Status = "Creando sala…";
-            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, MaxPlayers));
+            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, MaxPlayers));
         }
 
         internal void JoinLobby(CSteamID lobby)
