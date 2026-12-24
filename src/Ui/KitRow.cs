@@ -56,6 +56,32 @@ namespace ArtOfRallyMultijugador.Ui
             return t ? t.GetComponent<Text>() : null;
         }
 
+        /// <summary>
+        /// Anchos de las columnas (posición, nombre, detalle, tiempo, diferencia); 0 oculta la columna.
+        /// </summary>
+        internal void SetWidths(float rankW, float nameW, float detailW, float timeW, float extraW)
+        {
+            Bind();
+            float[] w = { rankW, nameW, detailW, timeW, extraW };
+            float total = 0f;
+            var h = GetComponent<HorizontalLayoutGroup>();
+            for (int i = 0; i < texts.Length; i++)
+            {
+                if (!texts[i]) continue;
+                texts[i].gameObject.SetActive(w[i] > 0f);
+                if (w[i] <= 0f) continue;
+                // StyleRectSize volvería a poner el ancho original al cambiar la escala de interfaz.
+                var srs = texts[i].GetComponent<StyleRectSize>();
+                if (srs) Destroy(srs);
+                var rt = texts[i].rectTransform;
+                rt.sizeDelta = new Vector2(w[i], rt.sizeDelta.y);
+                Kit.Size(texts[i].gameObject, w[i]);
+                total += w[i] + (h ? h.spacing : 0f);
+            }
+            var self = (RectTransform)transform;
+            self.sizeDelta = new Vector2(total, self.sizeDelta.y);
+        }
+
         /// <summary>Rellena las columnas; null deja la columna vacía. Los textos largos se acortan con «…».</summary>
         internal void Set(string rankText, string nameStr, string detailText = null, string timeText = null, string extraText = null)
         {
@@ -125,6 +151,7 @@ namespace ArtOfRallyMultijugador.Ui
             selected = true;
             AudioController.Play("click_natural");
             Refresh();
+            GetComponentInParent<KitList>()?.EnsureVisible((RectTransform)transform);
         }
 
         public override void OnDeselect(BaseEventData eventData)
