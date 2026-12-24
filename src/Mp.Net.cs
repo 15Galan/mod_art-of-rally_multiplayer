@@ -491,11 +491,20 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        string lastSentCar;
+
         internal void SendStateNow() => nextHeartbeat = 0;
 
         byte[] BuildState()
         {
             var car = LocalCar();
+            string key = car.prefab + " " + RemoteCar.LiveryKeyOf(car.livery);
+            if (car.prefab != null && key != lastSentCar)
+            {
+                lastSentCar = key;
+                Plugin.Log.LogInfo("Tu coche: " + car.prefab + ", librea " + (car.livery == null ? "ninguna" : car.livery.Type + " '" + car.livery.Name + "'")
+                    + (car.livery != null && car.livery.Type == Livery.LiveryType.UGCDisk ? " (personalizada: los demás verán la genérica)" : ""));
+            }
             return Packet.Build(Msg.State, w =>
             {
                 w.Write(Plugin.ProtocolVersion);
