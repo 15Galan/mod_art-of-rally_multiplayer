@@ -110,10 +110,10 @@ namespace ArtOfRallyMultijugador
         // ------------------------------------------------------------ sala
 
         KitScreen roomScreen;
-        Text roomCode, roomPlayersHeader, roomFriendsHeader, roomStatus;
+        Text roomHost, roomPlayersHeader, roomFriendsHeader, roomStatus;
         KitSelector roomCollisions;
         KitList roomPlayers, roomFriends;
-        KitButton roomStart, roomInviteSteam, roomCopy, roomAddBot, roomClearBots, roomLeave;
+        KitButton roomStart, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
         readonly List<CSteamID> roomFriendIds = new List<CSteamID>();
         string roomNavKey;
@@ -129,7 +129,7 @@ namespace ArtOfRallyMultijugador
             var col = s.Column;
             const float leftW = 700f;
 
-            roomCode = Line(col, Kit.TextKind.Header, "", leftW, 40f);
+            roomHost = Line(col, Kit.TextKind.Header, "", leftW, 40f);
             roomCollisions = KitSelector.Create(col, "colisiones", new[] { "sí", "no" }, 0, i => Collisions = i == 0);
             KitScreen.Space(col, 20f);
             roomPlayersHeader = Line(col, Kit.TextKind.Header, "", leftW, 40f);
@@ -139,11 +139,6 @@ namespace ArtOfRallyMultijugador
             KitScreen.Space(col, 10f);
             roomStart = KitButton.Create(col, "empezar carrera", HostBeginSetup);
             roomInviteSteam = KitButton.Create(col, "invitar desde steam", OpenSteamInviteOverlay);
-            roomCopy = KitButton.Create(col, "copiar código", () =>
-            {
-                GUIUtility.systemCopyBuffer = Code;
-                copiedUntil = Time.realtimeSinceStartup + 2f;
-            });
             roomAddBot = KitButton.Create(col, "añadir piloto de prueba", AddBot);
             roomClearBots = KitButton.Create(col, "quitar pilotos de prueba", ClearBots);
             roomLeave = KitButton.Create(col, "salir de la sala", () =>
@@ -179,7 +174,7 @@ namespace ArtOfRallyMultijugador
             var owner = Owner;
             var me = Me;
 
-            roomCode.text = "código de sala   " + Code;
+            roomHost.text = host ? "tu sala" : "sala de " + Trim(NameOf(owner), 24);
             roomCollisions.SetIndex(Collisions ? 0 : 1);
             roomCollisions.ReadOnly = !host;
             roomCollisions.interactable = host;
@@ -240,7 +235,6 @@ namespace ArtOfRallyMultijugador
                 : "Esperando a que el anfitrión empiece la carrera…";
             roomStart.gameObject.SetActive(host);
             roomStart.SetEnabled(members.Count >= 2);
-            roomCopy.Text = now < copiedUntil ? "¡copiado!" : "copiar código";
             bool bots = BotsAllowed;
             roomAddBot.gameObject.SetActive(bots);
             roomClearBots.gameObject.SetActive(bots);
@@ -250,7 +244,7 @@ namespace ArtOfRallyMultijugador
             // Navegación: izquierda (ajustes, pilotos, botones) y derecha (amigos).
             var left = new List<Selectable> { roomCollisions };
             for (int i = 0; i < members.Count; i++) left.Add(roomPlayers.Rows[i]);
-            left.AddRange(new Selectable[] { roomStart, roomInviteSteam, roomCopy, roomAddBot, roomClearBots, roomLeave });
+            left.AddRange(new Selectable[] { roomStart, roomInviteSteam, roomAddBot, roomClearBots, roomLeave });
             var rightCol = new List<Selectable>();
             for (int i = 0; i < Friends.Count; i++) rightCol.Add(roomFriends.Rows[i]);
             var key = new System.Text.StringBuilder();

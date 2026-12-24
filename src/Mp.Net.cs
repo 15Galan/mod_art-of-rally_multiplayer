@@ -75,7 +75,6 @@ namespace ArtOfRallyMultijugador
         internal CSteamID Me => SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
         internal CSteamID Owner => InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
         internal bool IsHost => InRoom && Owner == Me;
-        internal string Code => InRoom ? LobbyCode.Encode(Lobby.m_SteamID) : "";
 
         internal bool Collisions
         {
@@ -136,16 +135,6 @@ namespace ArtOfRallyMultijugador
             crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, MaxPlayers));
         }
 
-        internal void JoinByCode(string code)
-        {
-            if (!LobbyCode.TryDecode(code, out ulong id))
-            {
-                Error = "Código no válido.";
-                return;
-            }
-            JoinLobby(new CSteamID(id));
-        }
-
         internal void JoinLobby(CSteamID lobby)
         {
             if (!SteamReady || Busy) return;
@@ -193,7 +182,7 @@ namespace ArtOfRallyMultijugador
             Status = null;
             RefreshMembers();
             nextFriendsRefresh = 0;
-            Plugin.Log.LogInfo("Sala creada: " + Code);
+            Plugin.Log.LogInfo("Sala creada.");
         }
 
         void OnLobbyEnter(LobbyEnter_t r, bool ioFailure)
@@ -228,7 +217,7 @@ namespace ArtOfRallyMultijugador
             PendingInviteLobby = CSteamID.Nil;
             RefreshMembers();
             SendStateNow();
-            Plugin.Log.LogInfo("Has entrado en la sala " + Code);
+            Plugin.Log.LogInfo("Has entrado en la sala de " + NameOf(Owner) + ".");
             OnEnteredRoom();
         }
 

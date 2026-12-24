@@ -7,7 +7,6 @@ namespace ArtOfRallyMultijugador
     public sealed partial class Mp
     {
         internal bool WaitingForStart;
-        float copiedUntil;
 
         // ------------------------------------------------------------ estilos
 
@@ -148,7 +147,7 @@ namespace ArtOfRallyMultijugador
             }
             if (InRoom && (OnMainPanel || IsHost && HostSettingUp || !IsHost))
             {
-                string text = "Sala " + Code + "  ·  " + Members().Count + "/" + MaxPlayers + " pilotos";
+                string text = "Sala de " + Trim(NameOf(Owner), 20) + "  ·  " + Members().Count + "/" + MaxPlayers + " pilotos";
                 if (!IsHost && GuestHostChoosing) text += "  ·  el anfitrión elige tramo…";
                 if (IsHost && HostSettingUp) text += "  ·  elige tramo y confirma";
                 var size = S.Badge.CalcSize(new GUIContent(text));
