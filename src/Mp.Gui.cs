@@ -404,7 +404,9 @@ namespace ArtOfRallyMultijugador
 
             const float rowH = 30f, width = 400f;
             float h = S.HudBox.padding.vertical + 38f + (sub != null ? 24f : 0f) + standings.Count * rowH + (button ? 60f : 0f);
-            GUILayout.BeginArea(new Rect(24f, 24f, width, h), S.HudBox);
+            // A la derecha y centrado en vertical: arriba a la derecha está el cronómetro del juego
+            // y arriba a la izquierda, sus menús.
+            GUILayout.BeginArea(new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h), S.HudBox);
             GUILayout.Label(title, hudTitle);
             if (sub != null) GUILayout.Label(sub, hudSub);
 
