@@ -19,7 +19,8 @@ namespace ArtOfRallyMultijugador
             public static bool Ready;
             public static Font Font;
             public static GUIStyle Window, Title, Subtitle, Label, Muted, Small, Button, ButtonAccent, ButtonDanger,
-                ButtonSmall, Field, Row, Code, Badge, Big, HudBox, HudRow, HudRowMe, Tag, Toggle;
+                ButtonSmall, Field, Row, Code, Badge, Big, HudBox, HudRow, HudRowMe, Tag, Toggle,
+                LabelLine, MutedLine, SmallLine, OkLine, TagHost, TagMe;
             public static Color Accent = new Color32(0xE8, 0xB0, 0x4B, 0xFF);
             public static Color Text = new Color32(0xF2, 0xF2, 0xF0, 0xFF);
             public static Color MutedC = new Color32(0xA3, 0xA7, 0xAE, 0xFF);
@@ -55,6 +56,8 @@ namespace ArtOfRallyMultijugador
                 return s;
             }
 
+            static GUIStyle Line(GUIStyle s) => new GUIStyle(s) { wordWrap = false, richText = false, clipping = TextClipping.Clip };
+
             public static void Build()
             {
                 if (Ready && Font == MenuFont) return;
@@ -89,6 +92,11 @@ namespace ArtOfRallyMultijugador
                 HudRowMe = Lbl(22, Accent, FontStyle.Bold); HudRowMe.wordWrap = false;
                 Tag = new GUIStyle(Lbl(18, Text, FontStyle.Normal, TextAnchor.MiddleCenter)) { wordWrap = false, padding = new RectOffset(8, 8, 3, 3) };
                 Tag.normal.background = Tex(new Color(0.05f, 0.05f, 0.06f, 0.6f));
+                // Variantes de una sola línea (sin salto de línea) para las listas
+                LabelLine = Line(Label); MutedLine = Line(Muted); SmallLine = Line(Small);
+                OkLine = Line(Small); OkLine.normal.textColor = Ok;
+                TagHost = Line(Small); TagHost.normal.textColor = Accent;
+                TagMe = Line(Small);
                 Ready = true;
             }
         }
@@ -246,33 +254,49 @@ namespace ArtOfRallyMultijugador
 
             GUILayout.BeginHorizontal();
 
-            // Pilotos
+            // Columnas: ancho útil de cada fila dentro de la lista (barra de desplazamiento y márgenes)
             float colW = (width - 72f - 40f) / 2f;
+            float rowInner = colW - 24f - S.Row.padding.horizontal;
+
+            // Pilotos
             GUILayout.BeginVertical(GUILayout.Width(colW));
             GUILayout.Label("pilotos  " + members.Count + "/" + MaxPlayers, S.Label);
             playersScroll = GUILayout.BeginScrollView(playersScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(330f));
             var owner = Owner;
             foreach (var m in members)
             {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(48f));
-                string name = NameOf(m);
-                string tags = "";
-                if (m == owner) tags += "  <color=#E8B04B>anfitrión</color>";
-                if (m == Me) tags += "  <color=#A3A7AE>(tú)</color>";
-                GUILayout.Label(name + tags, S.Label);
-                GUILayout.FlexibleSpace();
+                string tag = m == owner ? "anfitrión" : null;
+                string me = m == Me ? "(tú)" : null;
+                string status = null;
+                bool kick = false;
                 if (m != Me && Peers.TryGetValue(m.m_SteamID, out var peer))
                 {
-                    bool hasSignal = Time.realtimeSinceStartup - peer.LastSeen < 4f;
-                    GUILayout.Label(hasSignal ? PhaseText(peer.Phase) : "conectando…", S.Small, GUILayout.Width(150f));
-                    if (host && GUILayout.Button("expulsar", S.ButtonDanger, GUILayout.Width(120f))) Kick(m);
+                    status = Time.realtimeSinceStartup - peer.LastSeen < 4f ? PhaseText(peer.Phase) : "conectando…";
+                    kick = host;
                 }
+
+                float right = 0f;
+                if (status != null) right += Width(status, S.SmallLine) + 12f;
+                if (kick) right += 120f + 8f;
+                float tags = (tag != null ? Width(tag, S.TagHost) + 10f : 0f) + (me != null ? Width(me, S.TagMe) + 10f : 0f);
+
+                GUILayout.BeginHorizontal(S.Row, GUILayout.MinHeight(48f));
+                GUILayout.Label(Fit(NameOf(m), S.LabelLine, rowInner - right - tags), S.LabelLine);
+                if (tag != null) GUILayout.Label(tag, S.TagHost);
+                if (me != null) GUILayout.Label(me, S.TagMe);
+                GUILayout.FlexibleSpace();
+                if (status != null) GUILayout.Label(status, S.SmallLine);
+                if (kick && GUILayout.Button("expulsar", S.ButtonDanger, GUILayout.Width(120f))) Kick(m);
                 GUILayout.EndHorizontal();
             }
             foreach (ulong inv in Invited)
             {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(40f));
-                GUILayout.Label(SteamFriends.GetFriendPersonaName(new CSteamID(inv)) + "  <color=#A3A7AE>invitado…</color>", S.Muted);
+                const string pending = "invitado…";
+                GUILayout.BeginHorizontal(S.Row, GUILayout.MinHeight(40f));
+                GUILayout.Label(Fit(SteamFriends.GetFriendPersonaName(new CSteamID(inv)), S.MutedLine,
+                    rowInner - Width(pending, S.SmallLine) - 12f), S.MutedLine);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(pending, S.SmallLine);
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView();
@@ -294,13 +318,17 @@ namespace ArtOfRallyMultijugador
             bool full = members.Count >= MaxPlayers;
             foreach (var f in Friends)
             {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(48f));
+                bool here = inRoom.Contains(f.Id.m_SteamID);
+                float right = here ? Width("en la sala", S.SmallLine) + 12f : 120f + 8f;
+                string where = f.PlayingThisGame ? "jugando a art of rally" : f.InOtherGame ? "en otro juego" : "en línea";
+
+                GUILayout.BeginHorizontal(S.Row, GUILayout.MinHeight(48f));
                 GUILayout.BeginVertical();
-                GUILayout.Label(f.Name, S.Label);
-                GUILayout.Label(f.PlayingThisGame ? "<color=#7CC77A>jugando a art of rally</color>" : f.InOtherGame ? "en otro juego" : "en línea", S.Small);
+                GUILayout.Label(Fit(f.Name, S.LabelLine, rowInner - right), S.LabelLine);
+                GUILayout.Label(Fit(where, S.SmallLine, rowInner - right), f.PlayingThisGame ? S.OkLine : S.SmallLine);
                 GUILayout.EndVertical();
                 GUILayout.FlexibleSpace();
-                if (inRoom.Contains(f.Id.m_SteamID)) GUILayout.Label("en la sala", S.Small, GUILayout.Width(120f));
+                if (here) GUILayout.Label("en la sala", S.SmallLine);
                 else if (Invited.Contains(f.Id.m_SteamID))
                 {
                     if (GUILayout.Button("reenviar", S.ButtonSmall, GUILayout.Width(120f))) Invite(f.Id);
@@ -327,17 +355,37 @@ namespace ArtOfRallyMultijugador
                 if (GUILayout.Button(members.Count >= 2 ? "empezar carrera" : "empezar carrera (mín. 2 pilotos)", S.ButtonAccent, GUILayout.Height(60f), GUILayout.Width(460f)))
                     HostBeginSetup();
                 GUI.enabled = true;
+                GUILayout.FlexibleSpace();
             }
             else
             {
                 string wait = GuestHostChoosing ? "El anfitrión está eligiendo el tramo…" :
                               Plan != null ? "Tramo elegido: " + Plan.StageName + ". ¡Elige coche!" :
                               "Esperando a que el anfitrión empiece la carrera…";
-                GUILayout.Label(wait, S.Label, GUILayout.Height(60f));
+                // Ocupa el hueco disponible y salta de línea si no cabe (sin altura fija)
+                GUILayout.Label(wait, S.Label, GUILayout.MinHeight(60f), GUILayout.ExpandWidth(true));
+                GUILayout.Space(20f);
             }
-            GUILayout.FlexibleSpace();
             if (GUILayout.Button("salir de la sala", S.ButtonDanger, GUILayout.Height(60f), GUILayout.Width(240f))) LeaveLobby();
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>Ancho de un texto de una línea.</summary>
+        static float Width(string text, GUIStyle style) => style.CalcSize(new GUIContent(text)).x;
+
+        /// <summary>Acorta el texto con "…" para que quepa en el ancho dado.</summary>
+        static string Fit(string text, GUIStyle style, float maxWidth)
+        {
+            if (string.IsNullOrEmpty(text)) return "?";
+            maxWidth = Mathf.Max(40f, maxWidth);
+            if (Width(text, style) <= maxWidth) return text;
+            int lo = 0, hi = text.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (Width(text.Substring(0, mid) + "…", style) <= maxWidth) lo = mid; else hi = mid - 1;
+            }
+            return text.Substring(0, Mathf.Max(1, lo)).TrimEnd() + "…";
         }
 
         static string PhaseText(Phase p)
