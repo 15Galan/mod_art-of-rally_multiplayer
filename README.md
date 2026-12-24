@@ -46,13 +46,34 @@ Clasificación: los que llegan, por tiempo del cronómetro del juego; el resto, 
 - Mensajes de commit con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/).
 
 ### Hoja de ruta
+| Rama | Estado | Qué resuelve |
+|---|---|---|
+| `fix/cursor-raton` | unida | El cursor del ratón no se ve en la ventana de sala. |
+| `fix/textos-estado` | unida | Los textos de estado de pilotos y amigos se cortan. |
+| `fix/personalizacion-coches` | unida | Los coches remotos salen con la librea por defecto, no la elegida. |
+| `feat/pilotos-de-prueba` | unida | Pilotos simulados para probar sin amigos (`[Pruebas] PilotosDePrueba`). |
+| `fix/posicion-hud` | en prueba | El panel de carrera tapa la interfaz del juego: llevarlo al borde derecho, centrado. |
+
+#### Modo multijugador propio
+
+En lugar de sincronizar el menú de contrarreloj, el modo tiene pantallas propias hechas con piezas
+del juego (fuente, paneles, botones, selectores). Por dentro el tramo se sigue cargando con los datos
+de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada del jugador.
 
 | Rama | Qué resuelve |
 |---|---|
-| `fix/cursor-raton` | El cursor del ratón no se ve en la ventana de sala. |
-| `feat/navegacion-teclado` | Manejar la ventana de sala con teclado/mando. |
-| `fix/textos-estado` | Los textos de estado de pilotos y amigos se cortan. |
-| `fix/personalizacion-coches` | Los coches remotos salen con la librea por defecto, no la elegida. |
-| `fix/posicion-hud` | El panel de espera/clasificación tapa la interfaz del juego: llevarlo a la esquina superior izquierda. |
-| `feat/previa-carrera` | Desactivar los fantasmas de contrarreloj en multijugador y alejar la cámara de la previa para ver la parrilla. |
-| `feat/estetica-interfaz` | Adaptar las interfaces del mod a la estética del juego (al final). |
+| `feat/kit-interfaz` | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
+| `feat/pantalla-sala` | Sala: pilotos, amigos, código, invitaciones y expulsiones. |
+| `feat/pantalla-condiciones` | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
+| `feat/pantalla-garaje` | Cada piloto elige coche y librea y marca «listo». |
+| `feat/parrilla-salida` | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
+| `feat/pausa-multijugador` | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
+| `feat/pantalla-resultados` | Clasificación final, «otra carrera» y «volver a la sala». |
+| `feat/modo-espectador` | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
+| `feat/unirse-en-carrera` | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
+
+#### Ideas para más adelante
+
+- Aceptar tramos de la comunidad (`CUSTOM`) si todos los de la sala tienen el mismo.
+- Mod aparte de «coches y tramos adicionales»: coches nuevos sobre la física de uno existente,
+  zonas de salto que recolocan pasada la rampa y edificios que se vuelven transparentes.
