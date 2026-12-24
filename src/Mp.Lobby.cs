@@ -111,7 +111,6 @@ namespace ArtOfRallyMultijugador
 
         KitScreen roomScreen;
         Text roomHost, roomPlayersHeader, roomFriendsHeader, roomStatus;
-        KitSelector roomCollisions;
         KitList roomPlayers, roomFriends;
         KitButton roomStart, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
@@ -130,7 +129,6 @@ namespace ArtOfRallyMultijugador
             const float leftW = 700f;
 
             roomHost = Line(col, Kit.TextKind.Header, "", leftW, 40f);
-            roomCollisions = KitSelector.Create(col, "colisiones", new[] { "sí", "no" }, 0, i => Collisions = i == 0);
             KitScreen.Space(col, 20f);
             roomPlayersHeader = Line(col, Kit.TextKind.Header, "", leftW, 40f);
             roomPlayers = KitList.Create(col, "Pilotos", leftW, MaxPlayers);
@@ -175,9 +173,6 @@ namespace ArtOfRallyMultijugador
             var me = Me;
 
             roomHost.text = host ? "tu sala" : "sala de " + Trim(NameOf(owner), 24);
-            roomCollisions.SetIndex(Collisions ? 0 : 1);
-            roomCollisions.ReadOnly = !host;
-            roomCollisions.interactable = host;
             roomPlayersHeader.text = "pilotos   " + members.Count + "/" + MaxPlayers;
 
             // Pilotos
@@ -242,7 +237,7 @@ namespace ArtOfRallyMultijugador
             roomClearBots.SetEnabled(BotCount > 0);
 
             // Navegación: izquierda (ajustes, pilotos, botones) y derecha (amigos).
-            var left = new List<Selectable> { roomCollisions };
+            var left = new List<Selectable>();
             for (int i = 0; i < members.Count; i++) left.Add(roomPlayers.Rows[i]);
             left.AddRange(new Selectable[] { roomStart, roomInviteSteam, roomAddBot, roomClearBots, roomLeave });
             var rightCol = new List<Selectable>();
