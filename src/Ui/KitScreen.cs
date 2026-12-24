@@ -40,6 +40,9 @@ namespace ArtOfRallyMultijugador.Ui
             s.Group = go.AddComponent<CanvasGroup>();
             s.Group.alpha = 0f;
             s.Group.interactable = s.Group.blocksRaycasts = false;
+            // Capa invisible que impide hacer clic en el menú que queda detrás.
+            var blocker = go.AddComponent<Image>();
+            blocker.color = new Color(0f, 0f, 0f, 0f);
             var panel = go.AddComponent<Panel>();
             panel.OnPanelPushedEvent = new UnityEvent();
             panel.OnPanelPoppedEvent = new UnityEvent();
