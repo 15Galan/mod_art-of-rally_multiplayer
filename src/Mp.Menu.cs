@@ -39,7 +39,7 @@ namespace ArtOfRallyMultijugador
             return panels.Peek();
         }
 
-        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel || EntryScreenOpen;
+        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel || ModScreenOpen;
         internal bool OnMainPanel => panels && TopPanel() == panels.MainPanel;
         bool OnTimeAttackPanel => panels && TopPanel() == panels.TimeAttackPanel;
 
@@ -62,10 +62,13 @@ namespace ArtOfRallyMultijugador
                 lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = open;
 
             var top = TopPanel();
-            bool idle = top == panels.MainPanel || top == lobbyPanel || entryScreen && top == entryScreen.Panel;
+            bool idle = top == panels.MainPanel || top == lobbyPanel || ModScreenOpen;
             TickEntryScreen();
-            // Al entrar en una sala desde la pantalla de entrada, se pasa a la de la sala.
-            if (InRoom && EntryScreenOpen) panels.PopThenAddPanelAddToHistory(lobbyPanel);
+            TickRoomScreen(now);
+            // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
+            if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
+            else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);
+            else if (!InRoom && confirm.IsOpen) panels.GoBack(); // p. ej. «¿expulsar…?» tras quedarse sin sala
 
             // El anfitrión ha vuelto atrás sin cargar el tramo: se cancela.
             if (IsHost && HostSettingUp && idle)
@@ -116,7 +119,7 @@ namespace ArtOfRallyMultijugador
             if (label && label.font) MenuFont = label.font;
 
             BuildLobbyPanel(main);
-            if (Ui.Kit.Init(panels)) BuildEntryScreen();
+            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); }
             BuildEntry(anchor);
             Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
         }
@@ -224,7 +227,7 @@ namespace ArtOfRallyMultijugador
         internal void OpenLobbyWindow()
         {
             if (!panels || !lobbyPanel) return;
-            if (!InRoom && Ui.Kit.Ready) { ShowEntryScreen(); return; }
+            if (Ui.Kit.Ready) { if (InRoom) ShowRoomScreen(); else ShowEntryScreen(); return; }
             if (TopPanel() == lobbyPanel) return;
             EventSystem.current?.SetSelectedGameObject(null);
             panels.AddPanelAddToHistory(lobbyPanel);
@@ -239,7 +242,7 @@ namespace ArtOfRallyMultijugador
         void OpenTimeAttackFromMenu()
         {
             if (!panels) return;
-            if (TopPanel() == lobbyPanel || EntryScreenOpen) panels.GoBack();
+            for (int i = 0; i < 3 && (TopPanel() == lobbyPanel || ModScreenOpen); i++) panels.GoBack();
             if (TopPanel() == panels.TimeAttackPanel) return;
             if (timeAttackButton && timeAttackButton.isActiveAndEnabled)
             {
