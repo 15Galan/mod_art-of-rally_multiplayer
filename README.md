@@ -1,0 +1,58 @@
+# art of rally – Multijugador
+
+Plugin de BepInEx 5 que añade carreras **simultáneas** con amigos de Steam (hasta 6).
+La misma DLL sirve para Windows, Linux nativo y Proton.
+
+## Generar el paquete para repartir
+
+```sh
+./crear-paquete.sh        # → dist/art-of-rally-multijugador-<versión>.zip
+```
+
+El ZIP lleva `Instalar.bat` (Windows), `instalar-linux.sh`, `LEEME.txt` y BepInEx 5.4.23.6
+ya descomprimido. Las instrucciones para los jugadores están en `paquete/LEEME.txt`.
+
+Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -c Release -p:Install=true`.
+
+## Cómo funciona
+
+| Pieza | Archivo |
+|---|---|
+| Sala de Steam (lobby, máx. 6), invitaciones, expulsar, P2P | `src/Mp.Net.cs` |
+| Código de sala = ID del lobby en base32 (`K3F-9QZT`) | `src/Protocol.cs` (`LobbyCode`) |
+| Botón «multijugador» (clon del de contrarreloj) y panel propio en la pila de paneles del juego | `src/Mp.Menu.cs` |
+| Ventana de sala y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
+| Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
+| Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
+| Progreso en el tramo con los waypoints del juego | `src/StageTrack.cs` |
+| Parches Harmony | `src/Patches.cs` |
+
+Flujo: el anfitrión pulsa «empezar carrera» y usa el menú normal de contrarreloj. Al confirmar
+(`CustomButtonEvents_TimeChaser.OnSubmit`) se envía el plan (área, escena, sentido, clima,
+categoría, orden de parrilla). Los invitados lo aplican (`TimeChaserSettings` + `TimeChaserModeSetup.Init`)
+y pasan solos al garaje. `RallyManager.LoadFirstStage` vuelve a forzar el tramo del plan.
+En la pantalla previa, `PreStageScreen.TransitionToRacing` se sustituye por una espera hasta la
+señal del anfitrión (compensada con la mitad del ping). `EventManager.DoCarPositioning` coloca a
+cada uno en su casilla (2 columnas intercaladas, centradas en la salida ±~8 m para no salirse
+del radio de 20 m que el juego usa para distinguir la puerta de salida de la de meta).
+
+Clasificación: los que llegan, por tiempo del cronómetro del juego; el resto, por progreso.
+
+## Desarrollo (GitFlow)
+
+- `master`: versiones publicadas (lo que se reparte en el ZIP).
+- `dev`: integración del trabajo en curso; puede no estar terminado.
+- `feat/<funcionalidad>` y `fix/<funcionalidad>`: salen de `dev` y vuelven a `dev`.
+- Mensajes de commit con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/).
+
+### Hoja de ruta
+
+| Rama | Qué resuelve |
+|---|---|
+| `fix/cursor-raton` | El cursor del ratón no se ve en la ventana de sala. |
+| `feat/navegacion-teclado` | Manejar la ventana de sala con teclado/mando. |
+| `fix/textos-estado` | Los textos de estado de pilotos y amigos se cortan. |
+| `fix/personalizacion-coches` | Los coches remotos salen con la librea por defecto, no la elegida. |
+| `fix/posicion-hud` | El panel de espera/clasificación tapa la interfaz del juego: llevarlo a la esquina superior izquierda. |
+| `feat/previa-carrera` | Desactivar los fantasmas de contrarreloj en multijugador y alejar la cámara de la previa para ver la parrilla. |
+| `feat/estetica-interfaz` | Adaptar las interfaces del mod a la estética del juego (al final). |
