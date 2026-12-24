@@ -19,10 +19,13 @@ namespace ArtOfRallyMultijugador
         public const int ProtocolVersion = 1;
 
         internal static ManualLogSource Log;
+        internal static BepInEx.Configuration.ConfigEntry<bool> TestDrivers;
 
         private void Awake()
         {
             Log = Logger;
+            TestDrivers = Config.Bind("Pruebas", "PilotosDePrueba", false,
+                "Muestra en la sala el botón para añadir pilotos simulados (solo el anfitrión). Para probar el mod sin amigos.");
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
             var root = new GameObject("Multijugador");

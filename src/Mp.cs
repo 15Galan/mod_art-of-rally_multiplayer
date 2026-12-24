@@ -87,6 +87,9 @@ namespace ArtOfRallyMultijugador
 
             try { TickStage(now); }
             catch (Exception e) { LogOnce("Tramo: " + e); }
+
+            try { TickBots(now); }
+            catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
         }
 
         string lastLogged;
