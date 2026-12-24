@@ -1,0 +1,584 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using HarmonyLib;
+using Steamworks;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>Controlador principal del mod (persistente entre escenas).</summary>
+    public sealed partial class Mp : MonoBehaviour
+    {
+        internal static Mp I;
+
+        internal const int MainMenuScene = 3;
+        const float SnapInterval = 0.05f;   // 20 Hz
+        const float GoDelay = 1.5f;         // margen antes de la cuenta atrás
+
+        // ---- carrera
+        internal RacePlan Plan;             // carrera en curso / preparándose
+        internal bool RaceActive;           // estamos en (o cargando) el tramo de Plan
+        internal Phase LocalPhase = Phase.Menu;
+        internal int LocalFinishMs = -1;
+        internal float LocalProgress;
+        internal bool HostSettingUp;        // el anfitrión está en el menú de contrarreloj
+        internal bool GuestHostChoosing;    // (invitado) el anfitrión está eligiendo tramo
+        int setupRaceId;
+        int racedRaceId;
+        bool pendingApply;                  // (invitado) aplicar Plan en cuanto sea posible
+        internal bool GoReceived;
+        internal float GoAt;
+        bool goSent;
+        readonly HashSet<ulong> goSentTo = new HashSet<ulong>();
+        float nextSnap;
+        internal string Notice;             // aviso temporal
+        float noticeUntil;
+
+        internal readonly StageTrack Track = new StageTrack();
+
+        static readonly AccessTools.FieldRef<EventManager> eventManagerRef =
+            AccessTools.StaticFieldRefAccess<EventManager>(AccessTools.Field(typeof(GameEntryPoint), "eventManager"));
+
+        /// <summary>El EventManager si ya existe (sin crearlo, a diferencia de GameEntryPoint.EventManager).</summary>
+        internal static EventManager ExistingEventManager()
+        {
+            try { return eventManagerRef(); } catch { return null; }
+        }
+
+        void Awake()
+        {
+            I = this;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        void Start() => InitSteam();
+
+        void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            try { LeaveLobby(); } catch { }
+        }
+
+        void OnApplicationQuit()
+        {
+            try { LeaveLobby(); } catch { }
+        }
+
+        internal void ShowNotice(string text, float seconds = 6f)
+        {
+            Notice = text;
+            noticeUntil = Time.realtimeSinceStartup + seconds;
+        }
+
+        internal string CurrentNotice => Time.realtimeSinceStartup < noticeUntil ? Notice : null;
+
+        void Update()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (!SteamReady && Time.frameCount % 120 == 0) InitSteam();
+            try { TickNetwork(now); }
+            catch (Exception e) { Plugin.Log.LogError("Red: " + e); }
+
+            try { TickMenu(now); }
+            catch (Exception e) { LogOnce("Menú: " + e); }
+
+            try { TickStage(now); }
+            catch (Exception e) { LogOnce("Tramo: " + e); }
+        }
+
+        string lastLogged;
+        void LogOnce(string msg)
+        {
+            if (msg == lastLogged) return;
+            lastLogged = msg;
+            Plugin.Log.LogError(msg);
+        }
+
+        void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.buildIndex != MainMenuScene) return;
+            // De vuelta al menú principal: la carrera ha terminado.
+            foreach (var p in Peers.Values) { p.Car?.Destroy(); p.Car = null; p.Buffer.Clear(); }
+            if (RaceActive && Plan != null && Plan.RaceId == racedRaceId) Plan = null;
+            RaceActive = false;
+            HostSettingUp = false;
+            LocalPhase = Phase.Menu;
+            LocalFinishMs = -1;
+            GoReceived = false;
+            goSent = false;
+            goSentTo.Clear();
+            Track.Clear();
+            ResetMenuRefs();
+            if (Plan != null && !IsHost) pendingApply = true; // llegó un plan nuevo durante la carrera
+            SendStateNow();
+        }
+
+        void OnEnteredRoom()
+        {
+            Plan = null;
+            GuestHostChoosing = false;
+        }
+
+        void OnLeftRoom()
+        {
+            if (!RaceActive) Plan = null;
+            HostSettingUp = false;
+            GuestHostChoosing = false;
+            pendingApply = false;
+        }
+
+        // ------------------------------------------------------ coche local
+
+        internal static (string prefab, Livery livery) LocalCar()
+        {
+            try
+            {
+                if (GameModeManager.GameMode != GameModeManager.GAME_MODES.TIME_ATTACK) return (null, null);
+                var car = GameModeManager.GetSeasonDataCurrentGameMode()?.SelectedCar;
+                return car == null ? (null, null) : (car.prefabName, car.livery);
+            }
+            catch { return (null, null); }
+        }
+
+        // ------------------------------------------------------ anfitrión
+
+        /// <summary>El anfitrión pulsa "empezar carrera": abre el menú normal de contrarreloj.</summary>
+        internal void HostBeginSetup()
+        {
+            if (!IsHost) return;
+            if (Members().Count < 2) { Error = "Necesitas al menos 2 pilotos en la sala."; return; }
+            setupRaceId = UnityEngine.Random.Range(1, int.MaxValue);
+            Plan = null;
+            HostSettingUp = true;
+            LocalPhase = Phase.Setup;
+            Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+            SendStateNow();
+            OpenTimeAttackFromMenu();
+        }
+
+        /// <summary>Construye el plan con la selección actual del menú de contrarreloj.</summary>
+        RacePlan BuildPlanFromSelection()
+        {
+            var rd = GameModeManager.GetRallyDataCurrentGameMode();
+            if (rd == null || rd.StageList == null || rd.StageList.Count == 0) return null;
+            if (rd.CurrentArea == AreaManager.Areas.CUSTOM)
+            {
+                ShowNotice("Los tramos de mods (custom) no están soportados en multijugador.", 8f);
+                return null;
+            }
+            var st = rd.StageList[0];
+            var grid = new List<ulong>();
+            foreach (var m in Members()) grid.Add(m.m_SteamID);
+            // Orden de parrilla aleatorio
+            for (int i = grid.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (grid[i], grid[j]) = (grid[j], grid[i]);
+            }
+            return new RacePlan
+            {
+                RaceId = setupRaceId != 0 ? setupRaceId : UnityEngine.Random.Range(1, int.MaxValue),
+                Area = (int)rd.CurrentArea,
+                Scene = st.SceneConstant,
+                Forward = st.IsForwardStage,
+                StageName = st.Name ?? "",
+                Weather = (int)st.Weather,
+                CarClass = (int)GameModeManager.GetSeasonDataCurrentGameMode().CarClass,
+                Collisions = Collisions,
+                Grid = grid,
+            };
+        }
+
+        /// <summary>El anfitrión ha confirmado tramo/clima/categoría en el menú de contrarreloj.</summary>
+        internal void OnHostStageConfirmed()
+        {
+            if (!IsHost) return;
+            if (!HostSettingUp)
+            {
+                // Tras una carrera el anfitrión vuelve directamente a la contrarreloj: otra carrera.
+                if (Members().Count < 2) return;
+                setupRaceId = UnityEngine.Random.Range(1, int.MaxValue);
+                HostSettingUp = true;
+                Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+            }
+            var p = BuildPlanFromSelection();
+            if (p == null) return;
+            // Conserva el orden de parrilla si ya se había sorteado
+            if (Plan != null && Plan.RaceId == p.RaceId && Plan.Grid.Count == p.Grid.Count) p.Grid = Plan.Grid;
+            Plan = p;
+            LocalPhase = Phase.Garage;
+            Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
+            SendStateNow();
+            Plugin.Log.LogInfo($"Plan enviado: área {p.Area}, tramo '{p.StageName}' ({(p.Forward ? "ida" : "vuelta")}), clima {p.Weather}, clase {p.CarClass}, {p.Grid.Count} pilotos.");
+        }
+
+        /// <summary>RallyManager.LoadFirstStage: se va a cargar el tramo.</summary>
+        internal void OnLoadFirstStage()
+        {
+            if (!InRoom || GameModeManager.GameMode != GameModeManager.GAME_MODES.TIME_ATTACK) return;
+            if (IsHost)
+            {
+                if (!HostSettingUp && Plan == null) return; // contrarreloj en solitario
+                var fresh = BuildPlanFromSelection();
+                if (fresh == null) { HostSettingUp = false; return; }
+                if (Plan != null && Plan.RaceId == fresh.RaceId) fresh.Grid = Plan.Grid;
+                Plan = fresh;
+                Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
+            }
+            else
+            {
+                if (Plan == null) return;
+                EnforcePlan(Plan);
+            }
+            HostSettingUp = false;
+            pendingApply = false;
+            RaceActive = true;
+            racedRaceId = Plan.RaceId;
+            LocalPhase = Phase.Loading;
+            LocalFinishMs = -1;
+            GoReceived = false;
+            goSent = false;
+            goSentTo.Clear();
+            SendStateNow();
+            Plugin.Log.LogInfo("Cargando tramo multijugador " + Plan.RaceId);
+        }
+
+        // ------------------------------------------------------ invitado
+
+        void OnHostSetup(int raceId)
+        {
+            GuestHostChoosing = true;
+            ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
+        }
+
+        void OnPlan(RacePlan p)
+        {
+            bool isNew = Plan == null || Plan.RaceId != p.RaceId;
+            Plan = p;
+            GuestHostChoosing = false;
+            if (RaceActive && racedRaceId == p.RaceId) return; // ya estamos en esta carrera
+            if (isNew) { GoReceived = false; LocalFinishMs = -1; }
+            if (!RaceActive)
+            {
+                pendingApply = true;
+                ShowNotice("¡Tramo elegido! Elige tu coche.", 5f);
+            }
+            else ShowNotice("El anfitrión ha preparado otra carrera. Vuelve al menú para unirte.", 8f);
+            SendStateNow();
+        }
+
+        void OnCancel(int raceId)
+        {
+            if (Plan != null && Plan.RaceId == raceId && !RaceActive)
+            {
+                Plan = null;
+                pendingApply = false;
+                ShowNotice("El anfitrión ha cancelado la carrera.");
+            }
+            GuestHostChoosing = false;
+        }
+
+        void OnGo(int raceId, float delay, float rttToHost)
+        {
+            if (Plan == null || raceId != Plan.RaceId || !RaceActive) return;
+            if (GoReceived) return;
+            GoReceived = true;
+            GoAt = Time.realtimeSinceStartup + Mathf.Max(0f, delay - rttToHost * 0.5f);
+        }
+
+        /// <summary>Índices del menú de contrarreloj para un plan (dependen de los DLC instalados).</summary>
+        internal static bool ResolveIndexes(RacePlan p, out int stageIdx, out int weatherIdx, out string problem)
+        {
+            stageIdx = weatherIdx = 0;
+            problem = null;
+            var area = (AreaManager.Areas)p.Area;
+            var stages = AreaManager.GetStagesForCurrentArea(area);
+            if (stages == null) { problem = "No tienes disponible ese país (¿falta un DLC?)."; return false; }
+            stageIdx = -1;
+            for (int i = 0; i < stages.Count; i++)
+                if (stages[i].SceneConstant == p.Scene && stages[i].IsForwardStage == p.Forward) { stageIdx = i; break; }
+            if (stageIdx < 0)
+                for (int i = 0; i < stages.Count; i++)
+                    if (stages[i].Name == p.StageName) { stageIdx = i; break; }
+            if (stageIdx < 0) { problem = "No tienes el tramo '" + p.StageName + "' (¿falta un DLC?)."; return false; }
+            var weathers = AreaManager.GetWeatherForCurrentArea(area);
+            weatherIdx = Math.Max(0, weathers.IndexOf((ConditionTypes.Weather)p.Weather));
+            return true;
+        }
+
+        /// <summary>Fuerza la selección del plan en los datos de la contrarreloj.</summary>
+        static void EnforcePlan(RacePlan p)
+        {
+            if (!ResolveIndexes(p, out int stageIdx, out int weatherIdx, out string problem))
+            {
+                Plugin.Log.LogWarning(problem);
+                return;
+            }
+            var rd = GameModeManager.GetRallyDataCurrentGameMode();
+            var area = (AreaManager.Areas)p.Area;
+            if (rd.StageList == null || rd.StageList.Count == 0) rd.SetStageCount(1);
+            rd.SetArea(p.Area);
+            int idx = stageIdx;
+            rd.SetStage(CustomButtonEvents_TimeChaser.FIRST_STAGE_INDEX, AreaManager.GetStageByIndex(ref idx, area));
+            rd.SetWeatherForStage(CustomButtonEvents_TimeChaser.FIRST_STAGE_INDEX, AreaManager.GetWeatherForCurrentArea(area, weatherIdx));
+            var season = GameModeManager.GetSeasonDataCurrentGameMode();
+            var st = rd.StageList[0];
+            st.LeaderboardString = LeaderboardStringBuilder.BuildLeaderboardString(st.Area, st.LeaderboardStagePrefixString,
+                st.IsForwardStage, st.Weather, season.SelectedCar, season.CarClass);
+            TimeChaserSettings.SaveIndexes(p.Area, stageIdx, weatherIdx, (int)season.CarClass);
+        }
+
+        // ------------------------------------------------------ en el tramo
+
+        void TickStage(float now)
+        {
+            if (!RaceActive || Plan == null) return;
+            var em = ExistingEventManager() as StageSceneManager;
+            var pm = em?.playerManager;
+            if (pm == null || pm.PlayerObject == null) return;
+
+            UpdateLocalPhase(em);
+            if (!Track.Ready) Track.Build(pm.PlayerObject.transform.position, Plan.Forward);
+            LocalProgress = Track.Update(pm.PlayerObject.transform.position);
+            if (LocalPhase == Phase.Finished) LocalProgress = 1f;
+
+            if (InRoom && now >= nextSnap && LocalPhase >= Phase.PreStage)
+            {
+                nextSnap = now + SnapInterval;
+                var body = pm.playerRigidBody;
+                var t = pm.PlayerObject.transform;
+                var snap = new Snapshot
+                {
+                    Time = now,
+                    Position = t.position,
+                    Rotation = t.rotation,
+                    Velocity = body ? body.velocity : Vector3.zero,
+                    Progress = LocalProgress,
+                    WheelSpeed = body ? Vector3.Dot(body.velocity, t.forward) / 0.32f : 0f,
+                    Steer = pm.carcontroller ? Mathf.Clamp(pm.carcontroller.steerInput, -1f, 1f) : 0f,
+                };
+                var data = Packet.Build(Msg.Snap, w => { w.Write(Plan.RaceId); w.Write((byte)LocalPhase); snap.Write(w); });
+                Broadcast(data, false);
+            }
+
+            if (IsHost) HostCheckGo(now);
+            UpdateRemoteCars(now);
+        }
+
+        void UpdateLocalPhase(StageSceneManager em)
+        {
+            if (LocalPhase == Phase.Finished || LocalPhase == Phase.Dnf) return;
+            Phase before = LocalPhase;
+            switch (em.status)
+            {
+                case EventStatusEnums.EventStatus.INTRO_CINEMATIC:
+                case EventStatusEnums.EventStatus.IN_PRE_STAGE_SCREEN:
+                    if (LocalPhase < Phase.PreStage || LocalPhase == Phase.Racing) LocalPhase = Phase.PreStage;
+                    break;
+                case EventStatusEnums.EventStatus.WAITING_TO_BEGIN:
+                    if (LocalPhase < Phase.Ready) LocalPhase = Phase.Ready;
+                    break;
+                case EventStatusEnums.EventStatus.UNDERWAY:
+                case EventStatusEnums.EventStatus.PAUSED:
+                    LocalPhase = Phase.Racing;
+                    break;
+            }
+            if (before != LocalPhase) SendStateNow();
+        }
+
+        /// <summary>El jugador local ha pulsado "empezar" en la pantalla previa.</summary>
+        internal void MarkLocalReady()
+        {
+            if (LocalPhase < Phase.Ready) LocalPhase = Phase.Ready;
+            SendStateNow();
+        }
+
+        /// <summary>Pilotos de la parrilla que siguen en la sala (incluido el local).</summary>
+        internal List<CSteamID> Participants()
+        {
+            var list = new List<CSteamID>();
+            if (Plan == null) return list;
+            var me = Me;
+            foreach (ulong id in Plan.Grid)
+            {
+                if (id == me.m_SteamID) list.Add(me);
+                else if (Peers.ContainsKey(id)) list.Add(new CSteamID(id));
+            }
+            return list;
+        }
+
+        internal Phase PhaseOf(CSteamID id)
+        {
+            if (id == Me) return LocalPhase;
+            return Peers.TryGetValue(id.m_SteamID, out var p) ? p.Phase : Phase.Menu;
+        }
+
+        /// <summary>¿Va a correr este piloto? (está en la sala y trabajando en esta carrera)</summary>
+        internal bool IsComing(CSteamID id)
+        {
+            if (id == Me) return true;
+            if (!Peers.TryGetValue(id.m_SteamID, out var p)) return false;
+            return p.RaceId == Plan?.RaceId && p.Phase >= Phase.Garage;
+        }
+
+        internal void CountReady(out int ready, out int total)
+        {
+            ready = total = 0;
+            foreach (var id in Participants())
+            {
+                if (!IsComing(id)) continue;
+                total++;
+                if (PhaseOf(id) >= Phase.Ready) ready++;
+            }
+        }
+
+        void HostCheckGo(float now)
+        {
+            if (LocalPhase < Phase.Ready) return;
+            if (!goSent)
+            {
+                CountReady(out int ready, out int total);
+                if (ready < total) return;
+                ForceGo();
+                return;
+            }
+            // Pilotos que llegan tarde: salen en cuanto están listos.
+            foreach (var p in Peers.Values)
+            {
+                if (goSentTo.Contains(p.Id.m_SteamID)) continue;
+                if (p.RaceId == Plan.RaceId && p.Phase >= Phase.Ready)
+                {
+                    goSentTo.Add(p.Id.m_SteamID);
+                    Send(p.Id, Packet.Build(Msg.Go, w => { w.Write(Plan.RaceId); w.Write(0f); }), true);
+                }
+            }
+        }
+
+        /// <summary>El anfitrión da la salida (automática cuando todos están listos, o forzada).</summary>
+        internal void ForceGo()
+        {
+            if (!IsHost || Plan == null || goSent) return;
+            goSent = true;
+            foreach (var p in Peers.Values)
+            {
+                if (p.RaceId != Plan.RaceId || p.Phase < Phase.Ready) continue;
+                goSentTo.Add(p.Id.m_SteamID);
+                Send(p.Id, Packet.Build(Msg.Go, w => { w.Write(Plan.RaceId); w.Write(GoDelay); }), true);
+            }
+            GoReceived = true;
+            GoAt = Time.realtimeSinceStartup + GoDelay;
+            Plugin.Log.LogInfo("Salida dada.");
+        }
+
+        /// <summary>Fin del tramo (meta o daño terminal).</summary>
+        internal void OnLocalFinished(bool terminalDamage)
+        {
+            if (!RaceActive || Plan == null) return;
+            if (LocalPhase == Phase.Finished || LocalPhase == Phase.Dnf) return;
+            int ms = -1;
+            try { ms = GameEntryPoint.EventManager.stageTimerManager.GetStageTimeMSInt(); } catch { }
+            LocalPhase = terminalDamage ? Phase.Dnf : Phase.Finished;
+            LocalFinishMs = terminalDamage ? -1 : ms;
+            LocalProgress = terminalDamage ? LocalProgress : 1f;
+            Broadcast(Packet.Build(Msg.Finish, w => { w.Write(Plan.RaceId); w.Write(ms); w.Write(terminalDamage); }), true);
+            SendStateNow();
+        }
+
+        /// <summary>Clasificación: llegados por tiempo, luego en carrera por progreso, luego abandonos.</summary>
+        internal List<(CSteamID id, string name, Phase phase, float progress, int ms)> Standings()
+        {
+            var list = new List<(CSteamID, string, Phase, float, int)>();
+            foreach (var id in Participants())
+            {
+                if (!IsComing(id)) continue;
+                if (id == Me) list.Add((id, NameOf(id), LocalPhase, LocalProgress, LocalFinishMs));
+                else
+                {
+                    var p = Peers[id.m_SteamID];
+                    list.Add((id, p.Name, p.Phase, p.Phase == Phase.Finished ? 1f : p.Progress, p.FinishMs));
+                }
+            }
+            int Rank(Phase ph) => ph == Phase.Finished ? 0 : ph == Phase.Dnf ? 2 : 1;
+            list.Sort((a, b) =>
+            {
+                int ra = Rank(a.Item3), rb = Rank(b.Item3);
+                if (ra != rb) return ra.CompareTo(rb);
+                if (ra == 0) return a.Item5.CompareTo(b.Item5);
+                return b.Item4.CompareTo(a.Item4);
+            });
+            return list;
+        }
+
+        // ------------------------------------------------------ parrilla
+
+        /// <summary>Desplazamiento (local al punto de salida) de la casilla de parrilla del jugador.</summary>
+        internal bool GridOffset(out Vector3 local)
+        {
+            local = Vector3.zero;
+            if (!RaceActive || Plan == null) return false;
+            int slot = Plan.SlotOf(Me.m_SteamID);
+            if (slot < 0) return false;
+            local = Grid.Offset(slot, Plan.Grid.Count);
+            return true;
+        }
+    }
+
+    /// <summary>Parrilla de salida: 2 columnas intercaladas.</summary>
+    internal static class Grid
+    {
+        const float Lateral = 1.55f;   // media separación entre columnas (m)
+        const float RowGap = 6.5f;     // distancia entre filas (m)
+
+        public static Vector3 Offset(int slot, int count)
+        {
+            float Back(int i) => (i / 2) * RowGap + (i % 2) * (RowGap * 0.5f);
+            float mean = 0f;
+            for (int i = 0; i < count; i++) mean += Back(i);
+            mean /= Mathf.Max(1, count);
+            // Delante = +Z. La pole queda delante a la izquierda; la parrilla se centra en la salida.
+            float z = mean - Back(slot);
+            float x = (slot % 2 == 0) ? -Lateral : Lateral;
+            if (count == 1) x = 0f;
+            return new Vector3(x, 0f, z);
+        }
+
+        /// <summary>Aplica la casilla al coche, ajustando la altura al terreno.</summary>
+        public static void Apply(PlayerManager pm, Vector3 local)
+        {
+            var car = pm.PlayerObject.transform;
+            Vector3 origin = car.position;
+            Vector3 flatRight = Vector3.ProjectOnPlane(car.right, Vector3.up).normalized;
+            Vector3 flatFwd = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+            Vector3 target = origin + flatRight * local.x + flatFwd * local.z;
+            // Altura del suelo bajo el coche y bajo la casilla (el impacto más cercano a la altura esperada,
+            // para no acabar encima de un árbol o de la pancarta de salida).
+            float g0 = Ground(origin, origin.y - 1f, pm);
+            float g1 = float.IsNaN(g0) ? float.NaN : Ground(target, g0, pm);
+            if (!float.IsNaN(g0) && !float.IsNaN(g1) && Mathf.Abs(g1 - g0) < 3f) target.y += g1 - g0;
+            car.position = target;
+            if (pm.playerRigidBody)
+            {
+                pm.playerRigidBody.position = target;
+                pm.playerRigidBody.velocity = Vector3.zero;
+                pm.playerRigidBody.angularVelocity = Vector3.zero;
+            }
+        }
+
+        static float Ground(Vector3 at, float expectedY, PlayerManager pm)
+        {
+            var hits = Physics.RaycastAll(new Vector3(at.x, expectedY + 4f, at.z), Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.NaN, bestErr = float.MaxValue;
+            foreach (var h in hits)
+            {
+                if (h.collider.transform.IsChildOf(pm.PlayerObject.transform)) continue;
+                if (h.collider.GetComponentInParent<RemoteCarTag>() != null) continue;
+                float err = Mathf.Abs(h.point.y - expectedY);
+                if (err < bestErr) { bestErr = err; best = h.point.y; }
+            }
+            return best;
+        }
+    }
+}

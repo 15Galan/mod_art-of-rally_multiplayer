@@ -1,0 +1,105 @@
+using System;
+using System.Collections;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>Coloca el coche en su casilla de parrilla al empezar el tramo.</summary>
+    [HarmonyPatch(typeof(EventManager), nameof(EventManager.DoCarPositioning))]
+    internal static class GridPositionPatch
+    {
+        static void Postfix(EventManager __instance)
+        {
+            try
+            {
+                var mp = Mp.I;
+                if (mp == null || !(__instance is StageSceneManager)) return;
+                if (!mp.GridOffset(out Vector3 offset)) return;
+                Grid.Apply(__instance.playerManager, offset);
+                Plugin.Log.LogInfo($"Parrilla: casilla {mp.Plan.SlotOf(mp.Me.m_SteamID) + 1} de {mp.Plan.Grid.Count}.");
+            }
+            catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); }
+        }
+    }
+
+    /// <summary>Al reiniciar el tramo, volver también a la casilla de parrilla.</summary>
+    [HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.ResetCarPositionToStart))]
+    internal static class GridRestartPatch
+    {
+        static void Postfix(PlayerManager __instance)
+        {
+            try
+            {
+                if (Mp.I != null && Mp.I.GridOffset(out Vector3 offset)) Grid.Apply(__instance, offset);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Parrilla (reinicio): " + e); }
+        }
+    }
+
+    /// <summary>
+    /// Pantalla previa: tras pulsar "empezar", espera a que todos estén listos y a la señal
+    /// del anfitrión antes de lanzar la cuenta atrás del juego.
+    /// </summary>
+    [HarmonyPatch(typeof(PreStageScreen), nameof(PreStageScreen.TransitionToRacing))]
+    internal static class SyncedStartPatch
+    {
+        static bool Prefix(PreStageScreen __instance, ref IEnumerator __result)
+        {
+            var mp = Mp.I;
+            if (mp == null || !mp.RaceActive || mp.Plan == null || !mp.InRoom) return true;
+            __result = Synced(__instance, mp);
+            return false;
+        }
+
+        static IEnumerator Synced(PreStageScreen screen, Mp mp)
+        {
+            var hud = GameEntryPoint.EventManager.hudManager;
+            hud.FadeScreenIn(0.05f);
+            yield return new WaitForSecondsRealtime(0.75f);
+            hud.FadeScreenOut(0.25f);
+            yield return new WaitForSecondsRealtime(0.45f);
+
+            mp.MarkLocalReady();
+            mp.WaitingForStart = true;
+            while (mp.InRoom && mp.RaceActive && !mp.GoReceived) yield return null;
+            while (mp.InRoom && mp.GoReceived && Time.realtimeSinceStartup < mp.GoAt) yield return null;
+            mp.WaitingForStart = false;
+            yield return screen.StartCoroutine(screen.countdownTimer.Overview());
+        }
+    }
+
+    /// <summary>Meta o abandono.</summary>
+    [HarmonyPatch(typeof(StageSceneManager), nameof(StageSceneManager.OnEventOver))]
+    internal static class FinishPatch
+    {
+        static void Postfix(bool isTerminalDamage)
+        {
+            try { Mp.I?.OnLocalFinished(isTerminalDamage); }
+            catch (Exception e) { Plugin.Log.LogError("Meta: " + e); }
+        }
+    }
+
+    /// <summary>El anfitrión confirma tramo/clima/categoría en el menú de contrarreloj.</summary>
+    [HarmonyPatch(typeof(CustomButtonEvents_TimeChaser), nameof(CustomButtonEvents_TimeChaser.OnSubmit))]
+    internal static class StageConfirmPatch
+    {
+        static void Postfix()
+        {
+            try { Mp.I?.OnHostStageConfirmed(); }
+            catch (Exception e) { Plugin.Log.LogError("Plan: " + e); }
+        }
+    }
+
+    /// <summary>Se va a cargar el tramo.</summary>
+    [HarmonyPatch(typeof(RallyManager), nameof(RallyManager.LoadFirstStage))]
+    internal static class LoadStagePatch
+    {
+        static void Prefix()
+        {
+            try { Mp.I?.OnLoadFirstStage(); }
+            catch (Exception e) { Plugin.Log.LogError("Carga: " + e); }
+        }
+    }
+}

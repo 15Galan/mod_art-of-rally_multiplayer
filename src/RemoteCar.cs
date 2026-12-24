@@ -1,0 +1,269 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>Marca los objetos de coches remotos.</summary>
+    internal sealed class RemoteCarTag : MonoBehaviour { }
+
+    /// <summary>
+    /// Coche de otro piloto: el prefab real del juego sin scripts ni audio, con un
+    /// Rigidbody cinemático que sigue las posiciones recibidas (interpoladas).
+    /// Con colisiones activas, el coche local choca contra él de forma física.
+    /// </summary>
+    internal sealed class RemoteCar
+    {
+        const float InterpDelay = 0.12f;    // retardo de interpolación (s)
+        const float MaxExtrapolation = 0.3f;
+        const float TeleportDistance = 12f;
+
+        public GameObject Root;
+        Rigidbody body;
+        readonly List<Collider> colliders = new List<Collider>();
+        readonly List<(Transform t, float maxSteer, float radius)> wheels = new List<(Transform, float, float)>();
+        float wheelAngle;
+        bool collisionsWanted;
+        float ghostUntil;
+        Vector3 targetPos;
+        Quaternion targetRot = Quaternion.identity;
+        float steer, wheelSpeed;
+        bool hasTarget;
+        public string Prefab { get; private set; }
+
+        static readonly int MainTex = Shader.PropertyToID("_MainTex");
+        static readonly int Dirtyness = Shader.PropertyToID("_Dirtyness");
+
+        public static RemoteCar Create(string prefabName, Livery livery, Vector3 pos, Quaternion rot, bool collisions)
+        {
+            if (string.IsNullOrEmpty(prefabName)) return null;
+            var prefab = Resources.Load<GameObject>("Prefabs/Cars/" + prefabName + "/" + prefabName);
+            if (prefab == null)
+            {
+                Plugin.Log.LogWarning("No se encuentra el coche " + prefabName + "; se usa uno genérico.");
+                prefabName = "Car_Mini";
+                prefab = Resources.Load<GameObject>("Prefabs/Cars/Car_Mini/Car_Mini");
+                livery = null;
+                if (prefab == null) return null;
+            }
+
+            // Se instancia dentro de un padre inactivo para que no se ejecute ningún Awake/OnEnable del juego.
+            var holder = new GameObject("MP holder");
+            holder.SetActive(false);
+            var go = Object.Instantiate(prefab, pos, rot, holder.transform);
+            go.name = "Remote " + prefabName;
+            var rc = new RemoteCar { Root = go, Prefab = prefabName };
+            rc.Strip();
+            rc.ApplyLivery(prefabName, livery);
+            go.AddComponent<RemoteCarTag>();
+            go.transform.SetParent(null, true);
+            Object.Destroy(holder);
+
+            rc.body = go.GetComponent<Rigidbody>() ?? go.AddComponent<Rigidbody>();
+            rc.body.isKinematic = true;
+            rc.body.useGravity = false;
+            rc.body.interpolation = RigidbodyInterpolation.Interpolate;
+            rc.body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rc.SetCollisions(collisions);
+            rc.targetPos = pos;
+            rc.targetRot = rot;
+            return rc;
+        }
+
+        void Strip()
+        {
+            // Datos de las ruedas para animarlas.
+            foreach (var w in Root.GetComponentsInChildren<Wheel>(true))
+                if (w.modelTransform) wheels.Add((w.modelTransform, w.maxSteeringAngle, Mathf.Max(0.2f, w.radius)));
+
+            // Fuera scripts del juego (varias pasadas por dependencias RequireComponent).
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool any = false;
+                foreach (var mb in Root.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (mb == null) continue;
+                    any = true;
+                    Object.DestroyImmediate(mb);
+                }
+                if (!any) break;
+            }
+            foreach (var a in Root.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(a);
+            foreach (var ps in Root.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var em = ps.emission; em.enabled = false;
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            foreach (var j in Root.GetComponentsInChildren<Joint>(true)) Object.DestroyImmediate(j);
+            // Solo el Rigidbody raíz.
+            foreach (var rb in Root.GetComponentsInChildren<Rigidbody>(true))
+                if (rb.gameObject != Root) Object.DestroyImmediate(rb);
+
+            // Etiqueta y capa neutras: que no active puertas de cronometraje, lavados, agua, etc.
+            int layer = 0; // Default
+            foreach (var t in Root.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.tag = "Untagged";
+                t.gameObject.layer = layer;
+            }
+
+            colliders.Clear();
+            foreach (var c in Root.GetComponentsInChildren<Collider>(true))
+            {
+                if (c.isTrigger) { Object.DestroyImmediate(c); continue; }
+                colliders.Add(c);
+            }
+
+            // Las ruedas del prefab suelen quedar algo altas sin la suspensión.
+            var wheelsRoot = Root.transform.Find("Wheels");
+            if (wheelsRoot)
+                for (int i = 0; i < wheelsRoot.childCount; i++)
+                    wheelsRoot.GetChild(i).localPosition += Vector3.down * 0.1f;
+        }
+
+        void ApplyLivery(string prefabName, Livery livery)
+        {
+            Texture tex = null;
+            try
+            {
+                if (livery != null) tex = livery.LoadLiveryTexture(prefabName);
+                if (tex == null) tex = new Livery(prefabName).LoadLiveryTexture(prefabName);
+            }
+            catch { }
+            var carShader = Shader.Find("Custom/CarShader1");
+            foreach (var r in Root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.materials; // instancias propias: no tocar el material del coche local
+                foreach (var m in mats)
+                {
+                    if (m == null || m.shader == null) continue;
+                    if (carShader != null && m.shader == carShader)
+                    {
+                        bool isWheel = r.gameObject.name.Length == 2 && r.gameObject.name[0] == 'w';
+                        if (tex != null && !isWheel) m.SetTexture(MainTex, tex);
+                        if (m.HasProperty(Dirtyness)) m.SetFloat(Dirtyness, 0.15f);
+                    }
+                }
+                r.materials = mats;
+            }
+        }
+
+        public void SetCollisions(bool on)
+        {
+            collisionsWanted = on;
+            RefreshColliders();
+        }
+
+        void RefreshColliders()
+        {
+            bool on = collisionsWanted && Time.realtimeSinceStartup >= ghostUntil;
+            foreach (var c in colliders) if (c && c.enabled != on) c.enabled = on;
+        }
+
+        /// <summary>Calcula la posición objetivo a partir del búfer de instantáneas.</summary>
+        public void Update(Peer peer, float now, Transform localCar)
+        {
+            if (!Root) return;
+            var buf = peer.Buffer;
+            if (buf.Count == 0) return;
+            float renderTime = now - peer.ClockOffset - InterpDelay;
+
+            Snapshot a = buf[0], b = buf[0];
+            bool bracket = false;
+            for (int i = buf.Count - 1; i > 0; i--)
+            {
+                if (buf[i - 1].Time <= renderTime && buf[i].Time >= renderTime)
+                {
+                    a = buf[i - 1]; b = buf[i]; bracket = true;
+                    break;
+                }
+            }
+
+            Vector3 pos; Quaternion rot;
+            if (bracket)
+            {
+                float span = Mathf.Max(0.0001f, b.Time - a.Time);
+                float t = Mathf.Clamp01((renderTime - a.Time) / span);
+                if ((b.Position - a.Position).sqrMagnitude > TeleportDistance * TeleportDistance)
+                {
+                    pos = b.Position; rot = b.Rotation;
+                    Ghost(1.5f);
+                }
+                else
+                {
+                    // Hermite con velocidades para un movimiento suave
+                    pos = Hermite(a.Position, a.Velocity * span, b.Position, b.Velocity * span, t);
+                    rot = Quaternion.Slerp(a.Rotation, b.Rotation, t);
+                }
+                steer = Mathf.Lerp(a.Steer, b.Steer, t);
+                wheelSpeed = Mathf.Lerp(a.WheelSpeed, b.WheelSpeed, t);
+            }
+            else
+            {
+                var last = buf[buf.Count - 1];
+                if (renderTime < buf[0].Time) { pos = buf[0].Position; rot = buf[0].Rotation; }
+                else
+                {
+                    float dt = Mathf.Clamp(renderTime - last.Time, 0f, MaxExtrapolation);
+                    pos = last.Position + last.Velocity * dt;
+                    rot = last.Rotation;
+                }
+                steer = last.Steer;
+                wheelSpeed = renderTime - last.Time > 1f ? 0f : last.WheelSpeed;
+            }
+
+            if (!hasTarget || (pos - targetPos).sqrMagnitude > TeleportDistance * TeleportDistance)
+            {
+                body.position = pos;
+                body.rotation = rot;
+                Root.transform.SetPositionAndRotation(pos, rot);
+                if (hasTarget) Ghost(1.5f);
+            }
+            targetPos = pos;
+            targetRot = rot;
+            hasTarget = true;
+
+            // Evita quedar encajado si aparece encima del coche local.
+            if (localCar && collisionsWanted && Time.realtimeSinceStartup >= ghostUntil
+                && (localCar.position - pos).sqrMagnitude < 1.2f * 1.2f)
+                Ghost(1f);
+            RefreshColliders();
+
+            // Ruedas
+            wheelAngle += wheelSpeed * Time.deltaTime;
+            if (wheelAngle > 1000f || wheelAngle < -1000f) wheelAngle %= Mathf.PI * 2f;
+            foreach (var w in wheels)
+            {
+                if (!w.t) continue;
+                float spin = wheelAngle * 0.32f / w.radius;
+                w.t.localRotation = Quaternion.Euler(57.29578f * spin, w.maxSteer * steer, 0f);
+            }
+        }
+
+        public void FixedUpdate()
+        {
+            if (!Root || !hasTarget) return;
+            body.MovePosition(targetPos);
+            body.MoveRotation(targetRot);
+        }
+
+        void Ghost(float seconds)
+        {
+            ghostUntil = Mathf.Max(ghostUntil, Time.realtimeSinceStartup + seconds);
+            RefreshColliders();
+        }
+
+        static Vector3 Hermite(Vector3 p0, Vector3 m0, Vector3 p1, Vector3 m1, float t)
+        {
+            float t2 = t * t, t3 = t2 * t;
+            return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1;
+        }
+
+        public Vector3 Position => Root ? Root.transform.position : targetPos;
+
+        public void Destroy()
+        {
+            if (Root) Object.Destroy(Root);
+            Root = null;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+# Los scripts de Windows y el LEEME deben conservar CRLF (y el BOM del .ps1)
+*.bat -text
+*.ps1 -text
+paquete/LEEME.txt -text
+*.dll binary
+*.so binary

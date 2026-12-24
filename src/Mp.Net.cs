@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Steamworks;
+using UnityEngine;
+
+namespace ArtOfRallyMultijugador
+{
+    internal sealed class Peer
+    {
+        public CSteamID Id;
+        public string Name = "?";
+        public Phase Phase;
+        public int RaceId;
+        public string CarPrefab = "";
+        public string LiveryName = "";
+        public string LiveryPath = "";
+        public int LiveryType;
+        public float LastSeen = -100f;
+        public float Rtt = 0.1f;
+        public float Progress;
+        public int FinishMs = -1;
+        public int Version;
+        public readonly List<Snapshot> Buffer = new List<Snapshot>();
+        public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
+        public RemoteCar Car;
+    }
+
+    internal struct FriendEntry
+    {
+        public CSteamID Id;
+        public string Name;
+        public bool PlayingThisGame;
+        public bool InOtherGame;
+    }
+
+    /// <summary>Sala de Steam + mensajería P2P.</summary>
+    public sealed partial class Mp
+    {
+        internal const int MaxPlayers = 6;
+        const string DataKey = "aormp";
+        const string CollisionKey = "col";
+        const int Channel = 0;
+
+        internal CSteamID Lobby = CSteamID.Nil;
+        internal readonly Dictionary<ulong, Peer> Peers = new Dictionary<ulong, Peer>();
+        internal readonly List<FriendEntry> Friends = new List<FriendEntry>();
+        internal readonly HashSet<ulong> Invited = new HashSet<ulong>();
+        readonly HashSet<ulong> kicked = new HashSet<ulong>();
+
+        internal bool SteamReady;
+        internal bool Busy;            // creando / uniéndose
+        internal string Status;        // mensaje de estado para la interfaz
+        internal string Error;
+        internal CSteamID PendingInviteLobby = CSteamID.Nil;
+        internal CSteamID PendingInviteFrom = CSteamID.Nil;
+
+        Callback<LobbyChatUpdate_t> cbChatUpdate;
+        Callback<LobbyDataUpdate_t> cbDataUpdate;
+        Callback<GameLobbyJoinRequested_t> cbJoinRequested;
+        Callback<LobbyInvite_t> cbInvite;
+        Callback<P2PSessionRequest_t> cbSessionRequest;
+        Callback<P2PSessionConnectFail_t> cbConnectFail;
+        CallResult<LobbyCreated_t> crCreated;
+        CallResult<LobbyEnter_t> crEnter;
+
+        readonly byte[] recvBuffer = new byte[4096];
+        float nextFriendsRefresh, nextPing, nextHeartbeat;
+
+        internal bool InRoom => Lobby.IsValid() && Lobby != CSteamID.Nil;
+        internal CSteamID Me => SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
+        internal CSteamID Owner => InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
+        internal bool IsHost => InRoom && Owner == Me;
+        internal string Code => InRoom ? LobbyCode.Encode(Lobby.m_SteamID) : "";
+
+        internal bool Collisions
+        {
+            get
+            {
+                if (!InRoom) return localCollisions;
+                string v = SteamMatchmaking.GetLobbyData(Lobby, CollisionKey);
+                return v != "0";
+            }
+            set
+            {
+                localCollisions = value;
+                if (IsHost) SteamMatchmaking.SetLobbyData(Lobby, CollisionKey, value ? "1" : "0");
+            }
+        }
+        bool localCollisions = true;
+
+        void InitSteam()
+        {
+            try
+            {
+                if (!SteamManager.Initialized) return;
+                cbChatUpdate = Callback<LobbyChatUpdate_t>.Create(OnChatUpdate);
+                cbDataUpdate = Callback<LobbyDataUpdate_t>.Create(OnDataUpdate);
+                cbJoinRequested = Callback<GameLobbyJoinRequested_t>.Create(OnJoinRequested);
+                cbInvite = Callback<LobbyInvite_t>.Create(OnInvite);
+                cbSessionRequest = Callback<P2PSessionRequest_t>.Create(OnSessionRequest);
+                cbConnectFail = Callback<P2PSessionConnectFail_t>.Create(OnConnectFail);
+                crCreated = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
+                crEnter = CallResult<LobbyEnter_t>.Create(OnLobbyEnter);
+                SteamReady = true;
+                Plugin.Log.LogInfo("Steam listo.");
+
+                // El juego se abrió desde una invitación: "+connect_lobby <id>"
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++)
+                {
+                    if (args[i] == "+connect_lobby" && ulong.TryParse(args[i + 1], out ulong id))
+                    {
+                        Plugin.Log.LogInfo("Abierto desde una invitación de Steam.");
+                        JoinLobby(new CSteamID(id));
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                SteamReady = false;
+                Plugin.Log.LogError("No se pudo iniciar Steam: " + e);
+            }
+        }
+
+        // ------------------------------------------------------------------ sala
+
+        internal void CreateLobby()
+        {
+            if (!SteamReady || Busy || InRoom) return;
+            Busy = true; Error = null; Status = "Creando sala…";
+            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, MaxPlayers));
+        }
+
+        internal void JoinByCode(string code)
+        {
+            if (!LobbyCode.TryDecode(code, out ulong id))
+            {
+                Error = "Código no válido.";
+                return;
+            }
+            JoinLobby(new CSteamID(id));
+        }
+
+        internal void JoinLobby(CSteamID lobby)
+        {
+            if (!SteamReady || Busy) return;
+            if (InRoom)
+            {
+                if (lobby == Lobby) return;
+                LeaveLobby();
+            }
+            Busy = true; Error = null; Status = "Entrando en la sala…";
+            crEnter.Set(SteamMatchmaking.JoinLobby(lobby));
+        }
+
+        internal void LeaveLobby()
+        {
+            if (!InRoom) return;
+            foreach (var p in Peers.Values)
+            {
+                p.Car?.Destroy();
+                SteamNetworking.CloseP2PSessionWithUser(p.Id);
+            }
+            Peers.Clear();
+            SteamMatchmaking.LeaveLobby(Lobby);
+            Lobby = CSteamID.Nil;
+            Invited.Clear();
+            kicked.Clear();
+            OnLeftRoom();
+            Status = null;
+            Plugin.Log.LogInfo("Has salido de la sala.");
+        }
+
+        void OnLobbyCreated(LobbyCreated_t r, bool ioFailure)
+        {
+            Busy = false;
+            if (ioFailure || r.m_eResult != EResult.k_EResultOK)
+            {
+                Error = "Steam no pudo crear la sala (" + r.m_eResult + ").";
+                Status = null;
+                return;
+            }
+            Lobby = new CSteamID(r.m_ulSteamIDLobby);
+            SteamMatchmaking.SetLobbyData(Lobby, DataKey, Plugin.ProtocolVersion.ToString());
+            SteamMatchmaking.SetLobbyData(Lobby, CollisionKey, localCollisions ? "1" : "0");
+            SteamMatchmaking.SetLobbyData(Lobby, "name", SteamFriends.GetPersonaName());
+            Status = null;
+            RefreshMembers();
+            nextFriendsRefresh = 0;
+            Plugin.Log.LogInfo("Sala creada: " + Code);
+        }
+
+        void OnLobbyEnter(LobbyEnter_t r, bool ioFailure)
+        {
+            Busy = false;
+            Status = null;
+            var lobby = new CSteamID(r.m_ulSteamIDLobby);
+            if (ioFailure || r.m_EChatRoomEnterResponse != (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
+            {
+                var resp = (EChatRoomEnterResponse)r.m_EChatRoomEnterResponse;
+                Error = resp == EChatRoomEnterResponse.k_EChatRoomEnterResponseFull ? "La sala está llena." :
+                        resp == EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist ? "La sala no existe. Revisa el código." :
+                        resp == EChatRoomEnterResponse.k_EChatRoomEnterResponseBanned ? "No puedes entrar en esa sala." :
+                        "No se pudo entrar en la sala (" + resp + ").";
+                return;
+            }
+            if (Lobby == lobby) return; // ya estábamos (la creamos nosotros)
+            string ver = SteamMatchmaking.GetLobbyData(lobby, DataKey);
+            if (string.IsNullOrEmpty(ver))
+            {
+                SteamMatchmaking.LeaveLobby(lobby);
+                Error = "Ese código no corresponde a una sala del mod multijugador.";
+                return;
+            }
+            if (ver != Plugin.ProtocolVersion.ToString())
+            {
+                SteamMatchmaking.LeaveLobby(lobby);
+                Error = "La sala usa otra versión del mod. Instalad todos la misma versión.";
+                return;
+            }
+            Lobby = lobby;
+            PendingInviteLobby = CSteamID.Nil;
+            RefreshMembers();
+            SendStateNow();
+            Plugin.Log.LogInfo("Has entrado en la sala " + Code);
+            OnEnteredRoom();
+        }
+
+        void OnChatUpdate(LobbyChatUpdate_t u)
+        {
+            if (!InRoom || u.m_ulSteamIDLobby != Lobby.m_SteamID) return;
+            var who = new CSteamID(u.m_ulSteamIDUserChanged);
+            var change = (EChatMemberStateChange)u.m_rgfChatMemberStateChange;
+            if ((change & EChatMemberStateChange.k_EChatMemberStateChangeEntered) != 0)
+            {
+                Invited.Remove(who.m_SteamID);
+                if (IsHost && kicked.Contains(who.m_SteamID)) Send(who, Packet.Build(Msg.Kick, null), true);
+            }
+            RefreshMembers();
+            SendStateNow();
+        }
+
+        void OnDataUpdate(LobbyDataUpdate_t u) { }
+
+        void OnJoinRequested(GameLobbyJoinRequested_t r)
+        {
+            // El jugador ha aceptado una invitación desde Steam con el juego abierto.
+            Plugin.Log.LogInfo("Invitación aceptada desde Steam.");
+            JoinLobby(r.m_steamIDLobby);
+        }
+
+        void OnInvite(LobbyInvite_t r)
+        {
+            if (r.m_ulGameID != SteamUtils.GetAppID().m_AppId) return;
+            if (InRoom && Lobby.m_SteamID == r.m_ulSteamIDLobby) return;
+            PendingInviteLobby = new CSteamID(r.m_ulSteamIDLobby);
+            PendingInviteFrom = new CSteamID(r.m_ulSteamIDUser);
+        }
+
+        internal void AcceptPendingInvite()
+        {
+            if (PendingInviteLobby == CSteamID.Nil) return;
+            var l = PendingInviteLobby;
+            PendingInviteLobby = CSteamID.Nil;
+            JoinLobby(l);
+        }
+
+        void OnSessionRequest(P2PSessionRequest_t r)
+        {
+            if (InRoom && IsMember(r.m_steamIDRemote)) SteamNetworking.AcceptP2PSessionWithUser(r.m_steamIDRemote);
+        }
+
+        void OnConnectFail(P2PSessionConnectFail_t r)
+        {
+            Plugin.Log.LogWarning("Fallo de conexión P2P con un piloto: " + (EP2PSessionError)r.m_eP2PSessionError);
+        }
+
+        internal bool IsMember(CSteamID id)
+        {
+            if (!InRoom) return false;
+            int n = SteamMatchmaking.GetNumLobbyMembers(Lobby);
+            for (int i = 0; i < n; i++)
+                if (SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i) == id) return true;
+            return false;
+        }
+
+        /// <summary>Miembros de la sala en orden (el anfitrión primero).</summary>
+        internal List<CSteamID> Members()
+        {
+            var list = new List<CSteamID>();
+            if (!InRoom) return list;
+            var owner = Owner;
+            list.Add(owner);
+            int n = SteamMatchmaking.GetNumLobbyMembers(Lobby);
+            for (int i = 0; i < n; i++)
+            {
+                var m = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i);
+                if (m != owner) list.Add(m);
+            }
+            return list;
+        }
+
+        void RefreshMembers()
+        {
+            if (!InRoom) return;
+            var me = Me;
+            var present = new HashSet<ulong>();
+            foreach (var m in Members())
+            {
+                if (m == me || !m.IsValid()) continue;
+                present.Add(m.m_SteamID);
+                if (!Peers.TryGetValue(m.m_SteamID, out var p))
+                {
+                    p = new Peer { Id = m };
+                    Peers[m.m_SteamID] = p;
+                }
+                p.Name = SteamFriends.GetFriendPersonaName(m);
+            }
+            var gone = new List<ulong>();
+            foreach (var kv in Peers) if (!present.Contains(kv.Key)) gone.Add(kv.Key);
+            foreach (var id in gone)
+            {
+                Peers[id].Car?.Destroy();
+                SteamNetworking.CloseP2PSessionWithUser(Peers[id].Id);
+                Peers.Remove(id);
+            }
+        }
+
+        internal string NameOf(CSteamID id)
+        {
+            if (id == Me) return SteamFriends.GetPersonaName();
+            if (Peers.TryGetValue(id.m_SteamID, out var p)) return p.Name;
+            return SteamFriends.GetFriendPersonaName(id);
+        }
+
+        internal void Kick(CSteamID id)
+        {
+            if (!IsHost || id == Me) return;
+            kicked.Add(id.m_SteamID);
+            Send(id, Packet.Build(Msg.Kick, null), true);
+            Plugin.Log.LogInfo("Piloto expulsado de la sala.");
+        }
+
+        internal void Invite(CSteamID friend)
+        {
+            if (!InRoom) return;
+            kicked.Remove(friend.m_SteamID);
+            if (SteamMatchmaking.InviteUserToLobby(Lobby, friend)) Invited.Add(friend.m_SteamID);
+            else Error = "Steam no pudo enviar la invitación.";
+        }
+
+        internal void OpenSteamInviteOverlay()
+        {
+            if (InRoom) SteamFriends.ActivateGameOverlayInviteDialog(Lobby);
+        }
+
+        void RefreshFriends()
+        {
+            Friends.Clear();
+            var flags = EFriendFlags.k_EFriendFlagImmediate;
+            int n = SteamFriends.GetFriendCount(flags);
+            uint app = SteamUtils.GetAppID().m_AppId;
+            for (int i = 0; i < n; i++)
+            {
+                var f = SteamFriends.GetFriendByIndex(i, flags);
+                var state = SteamFriends.GetFriendPersonaState(f);
+                if (state == EPersonaState.k_EPersonaStateOffline) continue;
+                bool playing = SteamFriends.GetFriendGamePlayed(f, out FriendGameInfo_t info);
+                bool thisGame = playing && info.m_gameID.AppID().m_AppId == app;
+                Friends.Add(new FriendEntry
+                {
+                    Id = f,
+                    Name = SteamFriends.GetFriendPersonaName(f),
+                    PlayingThisGame = thisGame,
+                    InOtherGame = playing && !thisGame,
+                });
+            }
+            Friends.Sort((a, b) =>
+            {
+                if (a.PlayingThisGame != b.PlayingThisGame) return a.PlayingThisGame ? -1 : 1;
+                return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
+        // ------------------------------------------------------------- mensajes
+
+        internal void Send(CSteamID to, byte[] data, bool reliable)
+        {
+            if (!InRoom || to == Me) return;
+            SteamNetworking.SendP2PPacket(to, data, (uint)data.Length,
+                reliable ? EP2PSend.k_EP2PSendReliable : EP2PSend.k_EP2PSendUnreliableNoDelay, Channel);
+        }
+
+        internal void Broadcast(byte[] data, bool reliable)
+        {
+            foreach (var p in Peers.Values) Send(p.Id, data, reliable);
+        }
+
+        void PumpNetwork()
+        {
+            if (!InRoom) return;
+            while (SteamNetworking.IsP2PPacketAvailable(out uint size, Channel))
+            {
+                byte[] buf = size <= recvBuffer.Length ? recvBuffer : new byte[size];
+                if (!SteamNetworking.ReadP2PPacket(buf, size, out uint read, out CSteamID from, Channel)) break;
+                if (!Peers.TryGetValue(from.m_SteamID, out var peer))
+                {
+                    RefreshMembers();
+                    if (!Peers.TryGetValue(from.m_SteamID, out peer)) continue; // no es de la sala
+                }
+                try
+                {
+                    using (var ms = new MemoryStream(buf, 0, (int)read))
+                    using (var r = new BinaryReader(ms, Encoding.UTF8))
+                        Handle(peer, (Msg)r.ReadByte(), r);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Paquete inválido: " + e.Message);
+                }
+            }
+        }
+
+        void Handle(Peer from, Msg type, BinaryReader r)
+        {
+            float now = Time.realtimeSinceStartup;
+            from.LastSeen = now;
+            bool fromHost = from.Id == Owner;
+            switch (type)
+            {
+                case Msg.State:
+                    from.Version = r.ReadInt32();
+                    from.Phase = (Phase)r.ReadByte();
+                    from.RaceId = r.ReadInt32();
+                    from.CarPrefab = r.ReadString();
+                    from.LiveryName = r.ReadString();
+                    from.LiveryPath = r.ReadString();
+                    from.LiveryType = r.ReadInt32();
+                    from.FinishMs = r.ReadInt32();
+                    break;
+                case Msg.Ping:
+                    float t = r.ReadSingle();
+                    Send(from.Id, Packet.Build(Msg.Pong, w => w.Write(t)), false);
+                    break;
+                case Msg.Pong:
+                    float sent = r.ReadSingle();
+                    float rtt = Mathf.Clamp(now - sent, 0f, 2f);
+                    from.Rtt = Mathf.Lerp(from.Rtt, rtt, 0.3f);
+                    break;
+                case Msg.Kick:
+                    if (!fromHost) break;
+                    LeaveLobby();
+                    Error = "El anfitrión te ha expulsado de la sala.";
+                    break;
+                case Msg.Setup:
+                    if (fromHost) OnHostSetup(r.ReadInt32());
+                    break;
+                case Msg.Plan:
+                    if (fromHost) OnPlan(RacePlan.Read(r));
+                    break;
+                case Msg.Cancel:
+                    if (fromHost) OnCancel(r.ReadInt32());
+                    break;
+                case Msg.Go:
+                    if (fromHost) OnGo(r.ReadInt32(), r.ReadSingle(), from.Rtt);
+                    break;
+                case Msg.Snap:
+                    {
+                        int race = r.ReadInt32();
+                        var phase = (Phase)r.ReadByte();
+                        var s = Snapshot.Read(r);
+                        if (race != from.RaceId) from.RaceId = race;
+                        from.Phase = phase;
+                        OnSnapshot(from, s, now);
+                        break;
+                    }
+                case Msg.Finish:
+                    {
+                        int race = r.ReadInt32();
+                        int ms = r.ReadInt32();
+                        bool dnf = r.ReadBoolean();
+                        if (Plan != null && race == Plan.RaceId)
+                        {
+                            from.FinishMs = dnf ? -1 : ms;
+                            from.Phase = dnf ? Phase.Dnf : Phase.Finished;
+                        }
+                        break;
+                    }
+            }
+        }
+
+        internal void SendStateNow() => nextHeartbeat = 0;
+
+        byte[] BuildState()
+        {
+            var car = LocalCar();
+            return Packet.Build(Msg.State, w =>
+            {
+                w.Write(Plugin.ProtocolVersion);
+                w.Write((byte)LocalPhase);
+                w.Write(Plan?.RaceId ?? 0);
+                w.Write(car.prefab ?? "");
+                w.Write(car.livery?.Name ?? "");
+                w.Write(car.livery?.TexturePath ?? "");
+                w.Write(car.livery != null ? (int)car.livery.Type : 0);
+                w.Write(LocalFinishMs);
+            });
+        }
+
+        void TickNetwork(float now)
+        {
+            if (!SteamReady) return;
+            PumpNetwork();
+            if (!InRoom) return;
+            if (now >= nextHeartbeat)
+            {
+                nextHeartbeat = now + 1f;
+                RefreshMembers();
+                Broadcast(BuildState(), true);
+            }
+            if (now >= nextPing)
+            {
+                nextPing = now + 1f;
+                Broadcast(Packet.Build(Msg.Ping, w => w.Write(now)), false);
+            }
+            if (now >= nextFriendsRefresh && LobbyWindowOpen)
+            {
+                nextFriendsRefresh = now + 3f;
+                RefreshFriends();
+            }
+        }
+
+        internal void ForceFriendsRefresh() => nextFriendsRefresh = 0;
+    }
+}

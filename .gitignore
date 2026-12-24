@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+result
+# DLL copiada por crear-paquete.sh al generar el ZIP
+paquete/archivos/Multijugador/
