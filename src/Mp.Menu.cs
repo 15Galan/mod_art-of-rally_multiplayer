@@ -11,8 +11,6 @@ namespace ArtOfRallyMultijugador
     public sealed partial class Mp
     {
         PanelManager panels;
-        Panel lobbyPanel;
-        CanvasGroup lobbyCanvas;
         CustomButton entryButton;
         Button timeAttackButton;
         float nextMenuSearch;
@@ -22,13 +20,10 @@ namespace ArtOfRallyMultijugador
         void ResetMenuRefs()
         {
             panels = null;
-            lobbyPanel = null;
-            lobbyCanvas = null;
             entryButton = null;
             timeAttackButton = null;
             nextMenuSearch = 0;
             applying = false;
-            blockingBack = false;
         }
 
         internal bool InMainMenuScene => SceneManager.GetActiveScene().buildIndex == MainMenuScene;
@@ -39,14 +34,14 @@ namespace ArtOfRallyMultijugador
             return panels.Peek();
         }
 
-        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel || ModScreenOpen;
+        internal bool LobbyWindowOpen => ModScreenOpen;
         internal bool OnMainPanel => panels && TopPanel() == panels.MainPanel;
         bool OnTimeAttackPanel => panels && TopPanel() == panels.TimeAttackPanel;
 
         void TickMenu(float now)
         {
             if (!InMainMenuScene) return;
-            if (!entryButton || !lobbyPanel)
+            if (!entryButton || !roomScreen)
             {
                 if (now < nextMenuSearch) return;
                 nextMenuSearch = now + 0.5f;
@@ -57,12 +52,8 @@ namespace ArtOfRallyMultijugador
                 if (!entryButton) return;
             }
 
-            bool open = LobbyWindowOpen;
-            if (lobbyCanvas && lobbyCanvas.blocksRaycasts != open)
-                lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = open;
-
             var top = TopPanel();
-            bool idle = top == panels.MainPanel || top == lobbyPanel || ModScreenOpen;
+            bool idle = top == panels.MainPanel || ModScreenOpen;
             TickEntryScreen();
             TickRoomScreen(now);
             // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
@@ -118,32 +109,12 @@ namespace ArtOfRallyMultijugador
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
             if (label && label.font) MenuFont = label.font;
 
-            BuildLobbyPanel(main);
             if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); }
-            BuildEntry(anchor);
-            Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
-        }
-
-        void BuildLobbyPanel(Panel main)
-        {
-            var go = new GameObject("Multijugador Panel", typeof(RectTransform));
-            go.layer = main.gameObject.layer;
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(main.transform.parent, false);
-            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rect.SetAsLastSibling();
-            lobbyCanvas = go.AddComponent<CanvasGroup>();
-            lobbyCanvas.alpha = 0f;
-            lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = false;
-            var blocker = go.AddComponent<Image>();
-            blocker.color = new Color(0, 0, 0, 0); // bloquea clics al menú de detrás
-            lobbyPanel = go.AddComponent<Panel>();
-            lobbyPanel.StageBackground = Panel.STAGE_BACKGROUND.NONE;
-            lobbyPanel.AlwaysResetLastSelected = true;
-            lobbyPanel.OnPanelPushedEvent = new UnityEvent();
-            lobbyPanel.OnPanelPoppedEvent = new UnityEvent();
-            lobbyPanel.OnPanelPushedEvent.AddListener(() => { ForceFriendsRefresh(); Error = null; });
+            if (!entryButton)
+            {
+                BuildEntry(anchor);
+                Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
+            }
         }
 
         void BuildEntry(Selectable anchor)
@@ -226,23 +197,15 @@ namespace ArtOfRallyMultijugador
 
         internal void OpenLobbyWindow()
         {
-            if (!panels || !lobbyPanel) return;
-            if (Ui.Kit.Ready) { if (InRoom) ShowRoomScreen(); else ShowEntryScreen(); return; }
-            if (TopPanel() == lobbyPanel) return;
-            EventSystem.current?.SetSelectedGameObject(null);
-            panels.AddPanelAddToHistory(lobbyPanel);
-        }
-
-        internal void CloseLobbyWindow()
-        {
-            if (LobbyWindowOpen) panels.GoBack();
+            if (!panels || !Ui.Kit.Ready) return;
+            if (InRoom) ShowRoomScreen(); else ShowEntryScreen();
         }
 
         /// <summary>Abre el menú normal de contrarreloj (país, tramo, clima, categoría).</summary>
         void OpenTimeAttackFromMenu()
         {
             if (!panels) return;
-            for (int i = 0; i < 3 && (TopPanel() == lobbyPanel || ModScreenOpen); i++) panels.GoBack();
+            for (int i = 0; i < 3 && ModScreenOpen; i++) panels.GoBack();
             if (TopPanel() == panels.TimeAttackPanel) return;
             if (timeAttackButton && timeAttackButton.isActiveAndEnabled)
             {
