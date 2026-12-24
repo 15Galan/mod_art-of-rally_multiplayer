@@ -180,6 +180,14 @@ namespace ArtOfRallyMultijugador
             if (!string.IsNullOrEmpty(Error)) GUILayout.Label("<color=#F08070>" + Error + "</color>", S.Label);
             else if (!string.IsNullOrEmpty(Status)) GUILayout.Label(Status, S.Muted);
             GUILayout.BeginHorizontal();
+            if (InRoom && BotsAllowed)
+            {
+                GUI.enabled = Members().Count < MaxPlayers;
+                if (GUILayout.Button("+ piloto de prueba", S.ButtonSmall, GUILayout.Width(260f))) AddBot();
+                GUI.enabled = BotCount > 0;
+                if (GUILayout.Button("quitar pruebas", S.ButtonSmall, GUILayout.Width(220f))) ClearBots();
+                GUI.enabled = true;
+            }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("volver  (esc)", S.Button, GUILayout.Width(220f))) CloseLobbyWindow();
             GUILayout.EndHorizontal();

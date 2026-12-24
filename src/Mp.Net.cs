@@ -158,6 +158,7 @@ namespace ArtOfRallyMultijugador
         internal void LeaveLobby()
         {
             if (!InRoom) return;
+            ClearBots();
             foreach (var p in Peers.Values)
             {
                 p.Car?.Destroy();
@@ -299,6 +300,7 @@ namespace ArtOfRallyMultijugador
                 var m = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i);
                 if (m != owner) list.Add(m);
             }
+            foreach (ulong b in bots.Keys) if (list.Count < MaxPlayers) list.Add(new CSteamID(b));
             return list;
         }
 
@@ -309,6 +311,7 @@ namespace ArtOfRallyMultijugador
             var present = new HashSet<ulong>();
             foreach (var m in Members())
             {
+                if (IsBot(m)) { present.Add(m.m_SteamID); continue; }
                 if (m == me || !m.IsValid()) continue;
                 present.Add(m.m_SteamID);
                 if (!Peers.TryGetValue(m.m_SteamID, out var p))
@@ -338,6 +341,7 @@ namespace ArtOfRallyMultijugador
         internal void Kick(CSteamID id)
         {
             if (!IsHost || id == Me) return;
+            if (RemoveBot(id)) return;
             kicked.Add(id.m_SteamID);
             Send(id, Packet.Build(Msg.Kick, null), true);
             Plugin.Log.LogInfo("Piloto expulsado de la sala.");
@@ -389,6 +393,7 @@ namespace ArtOfRallyMultijugador
         internal void Send(CSteamID to, byte[] data, bool reliable)
         {
             if (!InRoom || to == Me) return;
+            if (IsBot(to)) return;
             SteamNetworking.SendP2PPacket(to, data, (uint)data.Length,
                 reliable ? EP2PSend.k_EP2PSendReliable : EP2PSend.k_EP2PSendUnreliableNoDelay, Channel);
         }
