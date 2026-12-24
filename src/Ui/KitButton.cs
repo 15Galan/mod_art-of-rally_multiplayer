@@ -12,6 +12,7 @@ namespace ArtOfRallyMultijugador.Ui
     internal sealed class KitButton : CustomButton
     {
         Text label;
+        bool selected; // estado propio: durante OnDeselect el EventSystem aún lo da por seleccionado
 
         internal Text Label => label ? label : (label = transform.Find("LabelText").GetComponent<Text>());
 
@@ -66,7 +67,6 @@ namespace ArtOfRallyMultijugador.Ui
         internal void Refresh()
         {
             if (!Label) return;
-            bool selected = EventSystem.current && EventSystem.current.currentSelectedGameObject == gameObject;
             Label.color = !interactable ? Kit.Disabled : selected ? Kit.Selected : Kit.Deselected;
         }
 
@@ -74,11 +74,14 @@ namespace ArtOfRallyMultijugador.Ui
         {
             if (!interactable) return;
             base.OnSelect(eventData);
+            selected = true;
+            Refresh();
         }
 
         public override void OnDeselect(BaseEventData eventData)
         {
             base.OnDeselect(eventData);
+            selected = false;
             Refresh();
         }
 
