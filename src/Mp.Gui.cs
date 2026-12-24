@@ -359,10 +359,10 @@ namespace ArtOfRallyMultijugador
 
         // ---------------------------------------------------------- carrera
 
-        GUIStyle hudTitle, hudSub, hudOk;
+        GUIStyle hudBox, hudTitle, hudSub, hudOk, hudRow, hudRowMe;
 
         /// <summary>
-        /// Un único panel compacto en la esquina superior izquierda: espera de salida,
+        /// Un único panel compacto en el borde derecho: espera de salida,
         /// clasificación en directo y resultado final. Así no tapa la interfaz del juego.
         /// </summary>
         void DrawRaceHud()
@@ -376,11 +376,15 @@ namespace ArtOfRallyMultijugador
 
             if (hudTitle == null || hudTitle.font != S.Font)
             {
-                hudTitle = new GUIStyle(S.HudRow) { fontSize = 26 };
+                // Tamaños discretos: el panel acompaña, no compite con la interfaz del juego.
+                hudBox = new GUIStyle(S.HudBox) { padding = new RectOffset(12, 12, 8, 8) };
+                hudTitle = new GUIStyle(S.HudRow) { fontSize = 19 };
                 hudTitle.normal.textColor = S.Accent;
-                hudSub = new GUIStyle(S.HudRow) { fontSize = 18 };
+                hudSub = new GUIStyle(S.HudRow) { fontSize = 14 };
                 hudSub.normal.textColor = S.MutedC;
-                hudOk = new GUIStyle(S.HudRow);
+                hudRow = new GUIStyle(S.HudRow) { fontSize = 16 };
+                hudRowMe = new GUIStyle(S.HudRowMe) { fontSize = 16 };
+                hudOk = new GUIStyle(hudRow);
                 hudOk.normal.textColor = S.Ok;
             }
 
@@ -402,11 +406,11 @@ namespace ArtOfRallyMultijugador
             string sub = Plan.Collisions ? null : "sin colisiones";
             bool button = waiting && IsHost;
 
-            const float rowH = 30f, width = 400f;
-            float h = S.HudBox.padding.vertical + 38f + (sub != null ? 24f : 0f) + standings.Count * rowH + (button ? 60f : 0f);
+            const float rowH = 22f, width = 290f;
+            float h = hudBox.padding.vertical + 28f + (sub != null ? 18f : 0f) + standings.Count * rowH + (button ? 46f : 0f);
             // A la derecha y centrado en vertical: arriba a la derecha está el cronómetro del juego
             // y arriba a la izquierda, sus menús.
-            GUILayout.BeginArea(new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h), S.HudBox);
+            GUILayout.BeginArea(new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h), hudBox);
             GUILayout.Label(title, hudTitle);
             if (sub != null) GUILayout.Label(sub, hudSub);
 
@@ -414,7 +418,7 @@ namespace ArtOfRallyMultijugador
             foreach (var s in standings)
             {
                 bool me = s.id == Me;
-                var style = me ? S.HudRowMe : S.HudRow;
+                var style = me ? hudRowMe : hudRow;
                 string right;
                 var rightStyle = style;
                 if (s.phase == Phase.Finished) right = FormatTime(s.ms);
@@ -423,7 +427,7 @@ namespace ArtOfRallyMultijugador
                 else if (s.phase == Phase.Ready) { right = "listo"; rightStyle = hudOk; }
                 else right = PhaseText(s.phase);
                 // Antes de la salida no hay posiciones: solo la lista de pilotos
-                string left = (waiting || WaitingForStart ? "" : pos + ".  ") + Trim(s.name, 18);
+                string left = (waiting || WaitingForStart ? "" : pos + ".  ") + Trim(s.name, 16);
                 GUILayout.BeginHorizontal(GUILayout.Height(rowH));
                 GUILayout.Label(left, style);
                 GUILayout.FlexibleSpace();
@@ -434,8 +438,8 @@ namespace ArtOfRallyMultijugador
 
             if (button)
             {
-                GUILayout.Space(8f);
-                if (GUILayout.Button("dar la salida ya", S.ButtonAccent, GUILayout.Height(46f))) ForceGo();
+                GUILayout.Space(6f);
+                if (GUILayout.Button("dar la salida ya", S.ButtonAccent, GUILayout.Height(34f))) ForceGo();
             }
             GUILayout.EndArea();
         }
