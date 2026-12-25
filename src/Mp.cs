@@ -99,6 +99,9 @@ namespace ArtOfRallyMultijugador
             try { TickPause(now); }
             catch (Exception e) { LogOnce("Pausa: " + e); }
 
+            try { TickRaceEnd(now); }
+            catch (Exception e) { LogOnce("Cierre: " + e); }
+
             try { TickBots(now); }
             catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
         }
@@ -275,6 +278,7 @@ namespace ArtOfRallyMultijugador
             GoReceived = false;
             goSent = false;
             goSentTo.Clear();
+            ResetRaceEnd();
             SendStateNow();
             Plugin.Log.LogInfo("Cargando tramo multijugador " + Plan.RaceId);
         }

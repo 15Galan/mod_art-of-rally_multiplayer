@@ -239,6 +239,9 @@ namespace ArtOfRallyMultijugador
             // La espera de los pilotos se ve en la parrilla; aquí solo la cuenta atrás de salida.
             bool beforeStart = WaitingForStart;
             string header = beforeStart ? "¡preparados!" : null;
+            // Ha llegado el primero: cuánto queda para que se cierre la carrera.
+            float closing = RaceEndCountdown;
+            if (header == null && closing >= 0f && LocalPhase < Phase.Finished) header = "la carrera se cierra en " + Mathf.CeilToInt(closing) + " s";
             if (header != null && !Plan.Collisions) header += "  ·  sin colisiones";
 
             const float rowH = 24f, width = 290f;
