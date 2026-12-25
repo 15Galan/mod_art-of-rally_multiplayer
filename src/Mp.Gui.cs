@@ -136,14 +136,11 @@ namespace ArtOfRallyMultijugador
             float y = 40f;
             if (PendingInviteLobby != CSteamID.Nil && !InRoom)
             {
-                GUILayout.BeginArea(new Rect(VW - 520f, y, 480f, 150f), S.Window);
-                GUILayout.Label(SteamFriends.GetFriendPersonaName(PendingInviteFrom) + " te invita a su sala", S.Label);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("unirse", S.ButtonAccent)) { AcceptPendingInvite(); OpenLobbyWindow(); }
-                if (GUILayout.Button("ignorar", S.Button)) PendingInviteLobby = CSteamID.Nil;
-                GUILayout.EndHorizontal();
-                GUILayout.EndArea();
-                y += 160f;
+                // Solo aviso: se acepta en «multijugador» (todo se maneja con teclado o mando).
+                string invite = Trim(SteamFriends.GetFriendPersonaName(PendingInviteFrom), 20) + " te invita a su sala  ·  entra en «multijugador»";
+                var isize = S.Badge.CalcSize(new GUIContent(invite));
+                GUI.Label(new Rect(VW - isize.x - 40f, y, isize.x, isize.y), invite, S.Badge);
+                y += isize.y + 10f;
             }
             if (InRoom && (OnMainPanel || IsHost && HostSettingUp || !IsHost))
             {
