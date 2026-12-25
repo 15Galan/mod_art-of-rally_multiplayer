@@ -190,4 +190,15 @@ namespace ArtOfRallyMultijugador
             catch { return true; }
         }
     }
+
+    /// <summary>Menú de pausa multijugador, en cuanto el juego ha preparado el suyo.</summary>
+    [HarmonyPatch(typeof(PauseScreen), "Start")]
+    internal static class PauseScreenPatch
+    {
+        static void Postfix(PauseScreen __instance)
+        {
+            try { Mp.I?.PatchPauseScreen(__instance); }
+            catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); }
+        }
+    }
 }

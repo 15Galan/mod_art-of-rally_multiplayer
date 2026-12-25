@@ -20,8 +20,8 @@ namespace ArtOfRallyMultijugador
         {
             var em = ExistingEventManager();
             var pause = em?.pauseScreen;
-            if (!pause || !InMpStage) return;
-            if (pause != pausePatched) PatchPauseScreen(pause);
+            // Se prepara tras su Start (la primera vez que se abre), ver PauseScreenPatch.
+            if (!pause || !InMpStage || pause != pausePatched) return;
             // El juego retoca la navegación (p. ej. al aparecer «reparar pinchazo»): se rehace en orden.
             if (now < nextPauseNav || !pause.gameObject.activeInHierarchy) return;
             nextPauseNav = now + 0.25f;
@@ -35,8 +35,13 @@ namespace ArtOfRallyMultijugador
             KitScreen.LinkVertical(items);
         }
 
-        void PatchPauseScreen(PauseScreen pause)
+        /// <summary>
+        /// Tras el Start del menú de pausa: antes, su propio código para ocultar botones fallaría al
+        /// no encontrar «salir al menú» y el menú quedaría sin preparar.
+        /// </summary>
+        internal void PatchPauseScreen(PauseScreen pause)
         {
+            if (!InMpStage || pause == pausePatched) return;
             pausePatched = pause;
             var quit = pause.RetireButton;
             pauseSpectate = CloneButton(quit, "MP abandonar y espectar", "abandonar y espectar", () => AbandonFromPause(pause, false));
