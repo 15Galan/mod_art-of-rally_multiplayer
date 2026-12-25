@@ -68,7 +68,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/kit-interfaz` | unida | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
 | `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
 | `feat/pantalla-condiciones` | unida | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
-| `feat/pantalla-garaje` | en prueba | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
+| `feat/pantalla-garaje` | unida | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
 | `feat/parrilla-salida` | pendiente | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
 | `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
