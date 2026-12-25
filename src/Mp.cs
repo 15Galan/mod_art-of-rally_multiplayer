@@ -30,6 +30,7 @@ namespace ArtOfRallyMultijugador
         int racedRaceId;
         bool pendingApply;                  // (invitado) aplicar Plan en cuanto sea posible
         bool guestShowConditions;           // (invitado) abrir la pantalla de condiciones en cuanto se pueda
+        bool reopenRoom;                    // de vuelta de una carrera: abrir la sala en el menú
         internal bool GoReceived;
         internal float GoAt;
         bool goSent;
@@ -111,6 +112,7 @@ namespace ArtOfRallyMultijugador
         {
             if (scene.buildIndex != MainMenuScene) return;
             // De vuelta al menú principal: la carrera ha terminado.
+            reopenRoom = RaceActive && InRoom;
             foreach (var p in Peers.Values) { p.Car?.Destroy(); p.Car = null; p.Buffer.Clear(); }
             if (RaceActive && Plan != null && Plan.RaceId == racedRaceId) Plan = null;
             RaceActive = false;
