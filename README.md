@@ -23,7 +23,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas) | `src/Ui/` |
 | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
 | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
-| Garaje: coche y librea con el coche 3D del juego, «listo» y salida simultánea | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs` |
+| Garaje: coche y librea, coches de todos en 3D, «listo» y salida simultánea | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
