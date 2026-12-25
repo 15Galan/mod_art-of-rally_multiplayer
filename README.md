@@ -24,18 +24,19 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
 | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
 | Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
+| Parrilla: sustituye a la introducción y a la previa del tramo, cámara abierta, salida automática (5 s / máx. 30 s) y abandonar | `src/Mp.GridScreen.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
-| Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
+| Plan de carrera, salida sincronizada, clasificación, casillas de parrilla | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
 | Progreso en el tramo con los waypoints del juego | `src/StageTrack.cs` |
 | Parches Harmony | `src/Patches.cs` |
 
-Flujo: el anfitrión pulsa «empezar carrera» y usa el menú normal de contrarreloj. Al confirmar
-(`CustomButtonEvents_TimeChaser.OnSubmit`) se envía el plan (área, escena, sentido, clima,
-categoría, orden de parrilla). Los invitados lo aplican (`TimeChaserSettings` + `TimeChaserModeSetup.Init`)
-y pasan solos al garaje. `RallyManager.LoadFirstStage` vuelve a forzar el tramo del plan.
-En la pantalla previa, `PreStageScreen.TransitionToRacing` se sustituye por una espera hasta la
-señal del anfitrión (compensada con la mitad del ping). `EventManager.DoCarPositioning` coloca a
+Flujo: el anfitrión elige las condiciones y, al confirmarlas, se sortea lo aleatorio y se envía el
+plan (área, escena, sentido, clima, categoría, orden de parrilla); todos pasan al garaje, que
+rellena los datos de la contrarreloj. `RallyManager.LoadFirstStage` vuelve a forzar el tramo del plan.
+En el tramo, `StageIntroCinematic.BeginCinematic` abre la parrilla del mod en lugar de la
+introducción; con la señal del anfitrión se entra en la espera de salida del juego y
+`PreStageScreen.TransitionToRacing` espera a la hora acordada (compensada con la mitad del ping). `EventManager.DoCarPositioning` coloca a
 cada uno en su casilla (2 columnas intercaladas, centradas en la salida ±~8 m para no salirse
 del radio de 20 m que el juego usa para distinguir la puerta de salida de la de meta).
 
@@ -69,7 +70,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
 | `feat/pantalla-condiciones` | unida | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
 | `feat/pantalla-garaje` | unida | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
-| `feat/parrilla-salida` | pendiente | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
+| `feat/parrilla-salida` | en prueba | Parrilla propia con cámara abierta y salida automática, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
 | `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
