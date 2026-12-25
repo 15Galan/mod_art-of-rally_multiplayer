@@ -150,4 +150,23 @@ namespace ArtOfRallyMultijugador
             catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); return true; }
         }
     }
+
+    /// <summary>
+    /// En multijugador, los títulos del tramo (menú de pausa, etc.) separan con «·» en lugar de
+    /// «|»: el título ya va en negrita y queda más limpio, como en las pantallas del mod.
+    /// </summary>
+    [HarmonyPatch(typeof(StagePanelTitleControl))]
+    internal static class TitleSeparatorPatch
+    {
+        [HarmonyPrefix, HarmonyPatch(nameof(StagePanelTitleControl.SetHeading))]
+        static void Heading(ref string text) => Fix(ref text);
+
+        [HarmonyPrefix, HarmonyPatch(nameof(StagePanelTitleControl.SetSubHeading))]
+        static void SubHeading(ref string text) => Fix(ref text);
+
+        static void Fix(ref string text)
+        {
+            if (Mp.I != null && Mp.I.InMpStage && text != null) text = text.Replace(" | ", "  ·  ");
+        }
+    }
 }
