@@ -213,7 +213,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 ### Errores conocidos
 
 - `fix/reinicio-rapido`
-  - 🟡 El atajo de reinicio rápido (cruceta abajo en el mando) reinicia el tramo solo para quien
+  - 🟢 El atajo de reinicio rápido (cruceta abajo en el mando) reinicia el tramo solo para quien
     lo pulsa: en contrarreloj, `ShortcutManager` llama a `RestartStage` al momento. Hay que
     bloquearlo en multijugador; recolocar el coche y cambiar una rueda pinchada se mantienen.
 - `fix/colisiones`
