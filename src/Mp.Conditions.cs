@@ -95,7 +95,7 @@ namespace ArtOfRallyMultijugador
             Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
             SendStateNow();
             Plugin.Log.LogInfo($"Plan sorteado: área {p.Area}, tramo '{p.StageName}' ({(p.Forward ? "ida" : "vuelta")}), clima {p.Weather}, clase {p.CarClass}, secreto {p.Secret}, {p.Grid.Count} pilotos.");
-            StartCoroutine(ApplyPlan(p));
+            ApplyPlan(p);
         }
     }
 }

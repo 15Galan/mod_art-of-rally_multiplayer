@@ -1,8 +1,6 @@
 using System;
-using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -53,15 +51,17 @@ namespace ArtOfRallyMultijugador
             }
 
             var top = TopPanel();
-            bool idle = top == panels.MainPanel || ModScreenOpen;
+            // En el menú principal o en la sala (no en las condiciones ni en el garaje).
+            bool idle = top == panels.MainPanel || EntryScreenOpen || RoomScreenOpen;
             TickEntryScreen();
             TickRoomScreen(now);
             TickConditionsScreen();
+            TickGarageScreen(now);
             // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
             if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
             else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);
             else if (!InRoom && confirm.IsOpen) panels.GoBack(); // p. ej. «¿expulsar…?» tras quedarse sin sala
-            else if (!InRoom && ConditionsScreenOpen) panels.GoBack();
+            else if (!InRoom && (ConditionsScreenOpen || GarageScreenOpen)) panels.GoBack();
             // Invitado: el anfitrión ha empezado a elegir las condiciones (se le muestran al momento)
             // o ha cancelado (se vuelve a la sala).
             if (!IsHost && guestShowConditions && (RoomScreenOpen || top == panels.MainPanel))
@@ -70,9 +70,11 @@ namespace ArtOfRallyMultijugador
                 ShowConditionsScreen();
             }
             else if (!IsHost && ConditionsScreenOpen && !GuestHostChoosing && Plan == null) panels.GoBack();
+            // El anfitrión ha cancelado la carrera: fuera del garaje.
+            else if (!IsHost && GarageScreenOpen && Plan == null) panels.GoBack();
 
             // El anfitrión ha vuelto atrás sin cargar el tramo: se cancela.
-            if (IsHost && HostSettingUp && idle && !applying && !ConditionsScreenOpen)
+            if (IsHost && HostSettingUp && idle && !applying)
             {
                 HostSettingUp = false;
                 LocalPhase = Phase.Menu;
@@ -90,10 +92,10 @@ namespace ArtOfRallyMultijugador
 
             // Invitado: aplicar el tramo del anfitrión y llevarle al garaje.
             if (!IsHost && InRoom && pendingApply && Plan != null && !applying
-                && (idle || top == panels.TimeAttackPanel))
+                && (idle || ConditionsScreenOpen))
             {
                 pendingApply = false;
-                StartCoroutine(ApplyPlan(Plan));
+                ApplyPlan(Plan);
             }
         }
 
@@ -119,7 +121,7 @@ namespace ArtOfRallyMultijugador
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
             if (label && label.font) MenuFont = label.font;
 
-            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); }
+            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); BuildGarageScreen(); }
             if (!entryButton)
             {
                 BuildEntry(anchor);
@@ -211,62 +213,37 @@ namespace ArtOfRallyMultijugador
             if (InRoom) ShowRoomScreen(); else ShowEntryScreen();
         }
 
-        /// <summary>Abre el menú normal de contrarreloj (país, tramo, clima, categoría).</summary>
-        void OpenTimeAttackFromMenu()
+        /// <summary>
+        /// Prepara los datos de la contrarreloj con el plan (sin pasar por su menú, que desvelaría
+        /// el tramo) y abre el garaje.
+        /// </summary>
+        void ApplyPlan(RacePlan plan)
         {
-            if (!panels) return;
-            for (int i = 0; i < 3 && ModScreenOpen; i++) panels.GoBack();
-            if (TopPanel() == panels.TimeAttackPanel) return;
-            if (timeAttackButton && timeAttackButton.isActiveAndEnabled)
+            if (!panels || plan == null) return;
+            if (!ResolveIndexes(plan, out _, out _, out string problem))
             {
-                timeAttackButton.onClick.Invoke();
-                if (TopPanel() == panels.TimeAttackPanel) return;
+                Error = problem;
+                ShowNotice(problem, 10f);
+                return;
             }
-            // Alternativa: lo mismo que hace el juego al volver de una contrarreloj.
-            panels.SetTimeChaserGameMode();
-            panels.TimeAttackPanel.GetComponentInChildren<TimeChaserModeSetup>(true).Init();
-            panels.MoveCameraToCareer();
-            panels.AddPanelAddToHistory(panels.TimeAttackPanel);
-        }
-
-        /// <summary>Selecciona el tramo del plan en la contrarreloj y pasa al garaje.</summary>
-        IEnumerator ApplyPlan(RacePlan plan)
-        {
             applying = true;
             try
             {
-                if (!ResolveIndexes(plan, out int stageIdx, out int weatherIdx, out string problem))
-                {
-                    Error = problem;
-                    ShowNotice(problem, 10f);
-                    yield break;
-                }
-                TimeChaserSettings.SaveIndexes(plan.Area, stageIdx, weatherIdx, plan.CarClass);
-                OpenTimeAttackFromMenu();
-                yield return null;
-                yield return new WaitForSecondsRealtime(0.35f);
-                if (Plan != plan) yield break;
-
-                var setup = panels ? panels.TimeAttackPanel.GetComponentInChildren<TimeChaserModeSetup>(true) : null;
-                if (!setup || TopPanel() != panels.TimeAttackPanel)
-                {
-                    ShowNotice("Abre contrarreloj y elige coche: el tramo ya está seleccionado.", 10f);
-                    yield break;
-                }
-                TimeChaserSettings.SaveIndexes(plan.Area, stageIdx, weatherIdx, plan.CarClass);
-                setup.Init();
-                setup.SaveStageConfiguration();
-                yield return null;
-
-                // Confirmar como si el jugador pulsara ENTER: pasa al garaje.
-                var target = setup.StagesButton ? setup.StagesButton.gameObject : setup.AreaButton.gameObject;
-                EventSystem.current?.SetSelectedGameObject(target);
-                ExecuteEvents.Execute(target, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
+                panels.SetTimeChaserGameMode();
+                var rd = GameModeManager.GetRallyDataCurrentGameMode();
+                rd.ResetRallyData();
+                rd.SetStageCount(1);
+                CarManager.SetChosenClass(plan.CarClass);
+                EnforcePlan(plan);
                 LocalPhase = Phase.Garage;
+                GarageReady = false;
                 SendStateNow();
-                yield return new WaitForSecondsRealtime(0.5f);
-                if (TopPanel() == panels.TimeAttackPanel)
-                    ShowNotice("Pulsa ENTER para pasar al garaje (el tramo ya está elegido).", 10f);
+                ShowGarageScreen();
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogError("No se pudo preparar el garaje: " + e);
+                ShowNotice("No se pudo abrir el garaje.", 8f);
             }
             finally { applying = false; }
         }
