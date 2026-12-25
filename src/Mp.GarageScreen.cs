@@ -15,7 +15,7 @@ namespace ArtOfRallyMultijugador
         Text garageInfo, garageNote;
         KitSelector garageCar, garageLivery;
         KitButton garageReady, garageLaunch, garageBack;
-        KitList garagePlayers;
+        Text[] garageNames, garageDetails;
         List<Car> garageCars = new List<Car>();
         Livery[] garageLiveries = new Livery[0];
         float nextGarageRefresh;
@@ -38,9 +38,7 @@ namespace ArtOfRallyMultijugador
             garageReady = KitButton.Create(col, "listo", () => { if (!GarageReady) SetGarageReady(true); });
             garageLaunch = KitButton.Create(col, "salir ya", HostLaunch);
             garageBack = KitButton.Create(col, "volver a la sala", () => garageScreen.Close());
-            KitScreen.Space(col, 30f);
-            Line(col, Kit.TextKind.Header, "pilotos", w, 40f);
-            garagePlayers = KitList.Create(col, "Pilotos garaje", w, MaxPlayers);
+            BuildGarageColumns(s.transform);
 
             s.Pushed = OnGaragePushed;
             s.Popped = OnGaragePopped;
@@ -125,6 +123,83 @@ namespace ArtOfRallyMultijugador
             SendStateNow();
         }
 
+        /// <summary>Pilotos en columnas a lo ancho de la parte baja: nombre y, debajo, coche y estado.</summary>
+        void BuildGarageColumns(Transform screen)
+        {
+            var strip = new GameObject("Pilotos garaje", typeof(RectTransform));
+            var rt = (RectTransform)strip.transform;
+            rt.SetParent(screen, false);
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.offsetMin = new Vector2(145f, 100f);
+            rt.offsetMax = new Vector2(-145f, 190f);
+            var h = strip.AddComponent<HorizontalLayoutGroup>();
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = h.childForceExpandHeight = true;
+            h.spacing = 40f;
+            garageNames = new Text[MaxPlayers];
+            garageDetails = new Text[MaxPlayers];
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                var col = new GameObject("Piloto " + (i + 1), typeof(RectTransform));
+                col.transform.SetParent(strip.transform, false);
+                var v = col.AddComponent<VerticalLayoutGroup>();
+                v.childControlWidth = v.childControlHeight = true;
+                v.childForceExpandWidth = true;
+                v.childForceExpandHeight = false;
+                v.childAlignment = TextAnchor.UpperLeft;
+                garageNames[i] = ColumnText(col.transform, Kit.TextKind.Header, 40f);
+                garageDetails[i] = ColumnText(col.transform, Kit.TextKind.Info, 30f);
+            }
+        }
+
+        static Text ColumnText(Transform parent, Kit.TextKind kind, float height)
+        {
+            var t = Kit.Text(parent, kind, "");
+            t.alignment = TextAnchor.MiddleLeft;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            Kit.Size(t.gameObject, -1f, height);
+            return t;
+        }
+
+        void UpdateGarageColumns(Car myCar)
+        {
+            // En el orden en que se ven los coches, de izquierda a derecha.
+            var members = Members();
+            var order = new List<(float x, int i)>();
+            for (int i = 0; i < members.Count; i++)
+                order.Add((LineupScreenX(members[i].m_SteamID, 2f + i), i));
+            order.Sort((a, b) => a.x.CompareTo(b.x));
+
+            for (int c = 0; c < garageNames.Length; c++)
+            {
+                var name = garageNames[c];
+                var detail = garageDetails[c];
+                if (c >= order.Count) { name.text = detail.text = ""; continue; }
+                var m = members[order[c].i];
+                string carName, state;
+                if (m == Me)
+                {
+                    carName = myCar != null ? myCar.name.ToLower() : null;
+                    state = GarageReady ? "listo" : "eligiendo";
+                }
+                else if (Peers.TryGetValue(m.m_SteamID, out var p))
+                {
+                    bool inGarage = p.Phase == Phase.Garage && p.RaceId == Plan.RaceId;
+                    carName = inGarage ? CarNameOf(p.CarPrefab) : null;
+                    state = inGarage ? (p.GarageReady ? "listo" : "eligiendo") : PhaseText(p.Phase);
+                }
+                else { carName = null; state = "conectando…"; }
+
+                float width = name.rectTransform.rect.width;
+                name.text = KitRow.Fit(name, NameOf(m), width);
+                name.color = m == Me ? Kit.Selected : Kit.Deselected;
+                detail.text = KitRow.Fit(detail, string.IsNullOrEmpty(carName) ? state : carName + "  ·  " + state, width);
+            }
+        }
+
         /// <summary>Nombre del coche de un prefab de la categoría de la carrera.</summary>
         string CarNameOf(string prefab)
         {
@@ -171,30 +246,7 @@ namespace ArtOfRallyMultijugador
                 : GarageReady ? "Esperando a los demás: " + ready + "/" + total + " listos."
                 : "Elige coche y librea y marca «listo».";
 
-            // Pilotos: coche y estado de cada uno.
-            var members = Members();
-            garagePlayers.Resize(members.Count, false);
-            for (int i = 0; i < members.Count; i++)
-            {
-                var m = members[i];
-                var row = garagePlayers.Rows[i];
-                row.SetWidths(0f, 300f, 230f, 150f, 0f);
-                string carName, state;
-                if (m == Me)
-                {
-                    carName = car != null ? car.name.ToLower() : null;
-                    state = GarageReady ? "listo" : "eligiendo";
-                }
-                else if (Peers.TryGetValue(m.m_SteamID, out var p))
-                {
-                    bool inGarage = p.Phase == Phase.Garage && p.RaceId == Plan.RaceId;
-                    carName = inGarage ? CarNameOf(p.CarPrefab) : null;
-                    state = inGarage ? (p.GarageReady ? "listo" : "eligiendo") : PhaseText(p.Phase);
-                }
-                else { carName = null; state = "conectando…"; }
-                row.Highlight = m == Me;
-                row.Set(null, NameOf(m), carName, state);
-            }
+            UpdateGarageColumns(car);
 
             var items = new List<Selectable> { garageCar, garageLivery, garageReady, garageLaunch, garageBack };
             var key = new System.Text.StringBuilder();
