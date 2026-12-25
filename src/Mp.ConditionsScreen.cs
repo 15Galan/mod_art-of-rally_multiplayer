@@ -127,8 +127,11 @@ namespace ArtOfRallyMultijugador
             else condInfo.text = GuestHostChoosing ? Trim(NameOf(Owner), 24) + " está eligiendo las condiciones…"
                 : Plan != null ? "Condiciones elegidas. ¡Elige coche!" : "Condiciones de la última carrera.";
             condGo.gameObject.SetActive(host);
-            // La navegación salta lo que no se ve (p. ej. «elegir coche» para los invitados).
-            string navKey = host + "|" + condGo.IsInteractable();
+            // Con el país aleatorio, tramo y clima también lo son: se muestran en gris, sin poder elegirlos.
+            bool forced = Conditions.StageForcedRandom;
+            condStage.interactable = condWeather.interactable = !forced;
+            // La navegación salta lo que no se ve o no se puede usar (p. ej. «elegir coche» para los invitados).
+            string navKey = host + "|" + condGo.IsInteractable() + "|" + forced;
             if (navKey != condNavKey)
             {
                 condNavKey = navKey;
