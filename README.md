@@ -6,7 +6,7 @@ La misma DLL sirve para Windows, Linux nativo y Proton.
 ## Generar el paquete para repartir
 
 ```sh
-./crear-paquete.sh        # → dist/art-of-rally-multijugador-<versión>.zip
+./crear-paquete.sh        # → dist/art_of_rally_Mod-Multiplayer-vX.Y.Z.zip (X.Y.Z: <Version> del .csproj)
 ```
 
 El ZIP lleva `Instalar.bat` (Windows), `instalar-linux.sh`, `LEEME.txt` y BepInEx 5.4.23.6
