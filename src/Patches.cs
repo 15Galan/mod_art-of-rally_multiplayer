@@ -112,4 +112,26 @@ namespace ArtOfRallyMultijugador
     {
         static bool Prefix() => !(Mp.I != null && Mp.I.GarageScreenOpen);
     }
+
+    /// <summary>En multijugador no se carga ningún fantasma.</summary>
+    [HarmonyPatch(typeof(GhostManager), nameof(GhostManager.InitializeGhost))]
+    internal static class NoGhostPatch
+    {
+        static bool Prefix() => !(Mp.I != null && Mp.I.InMpStage);
+    }
+
+    /// <summary>
+    /// Los tiempos de una carrera multijugador no se suben a la clasificación online de la
+    /// contrarreloj (con parrilla y colisiones no serían comparables) ni cuentan como récord.
+    /// </summary>
+    [HarmonyPatch(typeof(StageTimerManager), "UploadScoreToLeaderboard")]
+    internal static class NoLeaderboardPatch
+    {
+        static bool Prefix()
+        {
+            if (Mp.I == null || !Mp.I.InMpStage) return true;
+            Plugin.Log.LogInfo("Carrera multijugador: el tiempo no se sube a la clasificación.");
+            return false;
+        }
+    }
 }

@@ -236,6 +236,9 @@ namespace ArtOfRallyMultijugador
             Plugin.Log.LogInfo($"Plan enviado: área {p.Area}, tramo '{p.StageName}' ({(p.Forward ? "ida" : "vuelta")}), clima {p.Weather}, clase {p.CarClass}, {p.Grid.Count} pilotos.");
         }
 
+        /// <summary>Estamos en el tramo de una carrera multijugador.</summary>
+        internal bool InMpStage => RaceActive && Plan != null && InRoom && !InMainMenuScene;
+
         /// <summary>RallyManager.LoadFirstStage: se va a cargar el tramo.</summary>
         internal void OnLoadFirstStage()
         {
