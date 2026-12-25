@@ -42,12 +42,26 @@ request*, la rama se prueba en el juego.
 
 ## Versiones
 
-- [Versionado semántico](https://semver.org/lang/es/). La versión está en:
-  - `<Version>` de `ArtOfRallyMultiplayer.csproj`;
-  - `Plugin.Version` (`src/Plugin.cs`).
+- [Versionado semántico](https://semver.org/lang/es/). La versión está solo en `<Version>` de
+  `ArtOfRallyMultiplayer.csproj`; el código la recibe al compilar (`Plugin.Version`).
+- **La sube la rama que trae los cambios**, en su propio commit (`chore: versión X.Y.Z`), si la
+  versión de `dev` ya está publicada:
+  - `fix/…`: sube el último número (`1.2.0` → `1.2.1`);
+  - `feat/…`: sube el del medio (`1.2.0` → `1.3.0`);
+  - si `dev` ya tiene una versión sin publicar, solo se sube si el cambio es de un nivel mayor
+    (una `feat/` sobre una `1.2.1` sin publicar la deja en `1.3.0`).
+- La versión llega igual a `dev` y a `master`; al publicar, la etiqueta `vX.Y.Z` marca el commit
+  de `master`.
 - `Plugin.ProtocolVersion` es la versión de los mensajes de red:
   - **se sube siempre** que cambia un mensaje (`src/Protocol.cs`, `Packet.Build` y su lectura);
   - jugadores con distinta versión de protocolo no pueden estar en la misma sala.
+
+Para publicar una versión:
+
+1. Une `dev` a `master` (`git merge --no-ff dev`).
+2. Etiqueta ese commit con la versión de `<Version>`: `git tag -a vX.Y.Z`.
+3. Genera el `.zip` con `./build-package.sh` y publícalo en una versión de GitHub con esa
+   etiqueta.
 
 ## Compilar y probar
 
