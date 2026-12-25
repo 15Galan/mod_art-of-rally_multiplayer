@@ -446,9 +446,7 @@ namespace ArtOfRallyMultijugador
         {
             if (id == Me) return true;
             if (!Peers.TryGetValue(id.m_SteamID, out var p)) return false;
-            if (p.RaceId != Plan?.RaceId || p.Phase < Phase.Garage) return false;
-            // Ya en carrera, quien se quedó en el garaje sin marcar «listo» no viene.
-            return !(RaceActive && p.Phase == Phase.Garage && !p.GarageReady);
+            return p.RaceId == Plan?.RaceId && p.Phase >= Phase.Garage;
         }
 
         internal void CountReady(out int ready, out int total)

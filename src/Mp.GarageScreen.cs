@@ -15,7 +15,7 @@ namespace ArtOfRallyMultijugador
         Text garageInfo, garageNote;
         KitSelector garageCar, garageLivery;
         KitCarSpecs garageSpecs;
-        KitButton garageReady, garageLaunch, garageBack;
+        KitButton garageReady, garageBack;
         Text[] garageNames, garageDetails;
         List<Car> garageCars = new List<Car>();
         Livery[] garageLiveries = new Livery[0];
@@ -38,7 +38,6 @@ namespace ArtOfRallyMultijugador
             garageSpecs = KitCarSpecs.Create(col, w, 620f);
             garageNote = Line(col, Kit.TextKind.Info, "", w, 40f);
             garageReady = KitButton.Create(col, "listo", () => { if (!GarageReady) SetGarageReady(true); });
-            garageLaunch = KitButton.Create(col, "salir ya", HostLaunch);
             garageBack = KitButton.Create(col, "volver a la sala", () => garageScreen.Close());
             BuildGarageColumns(s.transform);
 
@@ -230,20 +229,17 @@ namespace ArtOfRallyMultijugador
             garageCar.ReadOnly = garageLivery.ReadOnly = GarageReady;
             // «listo» es definitivo: el garaje dura unos segundos y se sale en cuanto lo están todos.
             garageReady.SetEnabled(unlocked && !GarageReady);
-            garageLaunch.gameObject.SetActive(host);
-            garageLaunch.SetEnabled(GarageReady);
 
             CountGarage(out int ready, out int total);
             float countdown = LaunchCountdown;
             garageNote.text = !unlocked ? "No tienes este coche desbloqueado: elige otro."
-                : countdown >= 0f ? "Todos listos: salida en " + Mathf.CeilToInt(countdown) + "…"
-                : total >= 2 && ready == total ? "Todos listos: saliendo…"
-                : GarageReady ? "Esperando a los demás: " + ready + "/" + total + " listos."
-                : "Elige coche y librea y marca «listo».";
+                : total > 0 && ready == total ? "Todos listos: saliendo…"
+                : countdown >= 0f ? "Empieza en " + Mathf.CeilToInt(countdown) + " s  ·  " + ready + "/" + total + " listos"
+                : "Elige coche y librea antes de comenzar.";
 
             UpdateGarageColumns();
 
-            var items = new List<Selectable> { garageCar, garageLivery, garageReady, garageLaunch, garageBack };
+            var items = new List<Selectable> { garageCar, garageLivery, garageReady, garageBack };
             var key = new System.Text.StringBuilder();
             foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
             if (key.ToString() == garageNavKey) return;
