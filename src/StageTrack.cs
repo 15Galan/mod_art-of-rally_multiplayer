@@ -113,7 +113,15 @@ namespace ArtOfRallyMultijugador
         {
             pos = Vector3.zero; tangent = Vector3.forward;
             if (points == null) return;
-            distance = Mathf.Clamp(distance, 0f, cumulative[cumulative.Length - 1]);
+            if (distance < 0f)
+            {
+                // Antes del primer waypoint (p. ej. las casillas de atrás de la parrilla): en recta.
+                Vector3 d0 = points[1] - points[0];
+                tangent = d0.sqrMagnitude > 0.0001f ? d0.normalized : Vector3.forward;
+                pos = points[0] + tangent * distance;
+                return;
+            }
+            distance = Mathf.Min(distance, cumulative[cumulative.Length - 1]);
             int i = System.Array.BinarySearch(cumulative, distance);
             if (i < 0) i = ~i - 1;
             i = Mathf.Clamp(i, 0, points.Length - 2);

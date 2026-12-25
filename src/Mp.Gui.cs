@@ -136,14 +136,11 @@ namespace ArtOfRallyMultijugador
             float y = 40f;
             if (PendingInviteLobby != CSteamID.Nil && !InRoom)
             {
-                GUILayout.BeginArea(new Rect(VW - 520f, y, 480f, 150f), S.Window);
-                GUILayout.Label(SteamFriends.GetFriendPersonaName(PendingInviteFrom) + " te invita a su sala", S.Label);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("unirse", S.ButtonAccent)) { AcceptPendingInvite(); OpenLobbyWindow(); }
-                if (GUILayout.Button("ignorar", S.Button)) PendingInviteLobby = CSteamID.Nil;
-                GUILayout.EndHorizontal();
-                GUILayout.EndArea();
-                y += 160f;
+                // Solo aviso: se acepta en «multijugador» (todo se maneja con teclado o mando).
+                string invite = Trim(SteamFriends.GetFriendPersonaName(PendingInviteFrom), 20) + " te invita a su sala  ·  entra en «multijugador»";
+                var isize = S.Badge.CalcSize(new GUIContent(invite));
+                GUI.Label(new Rect(VW - isize.x - 40f, y, isize.x, isize.y), invite, S.Badge);
+                y += isize.y + 10f;
             }
             if (InRoom && (OnMainPanel || IsHost && HostSettingUp || !IsHost))
             {
@@ -216,7 +213,7 @@ namespace ArtOfRallyMultijugador
         /// </summary>
         void DrawRaceHud()
         {
-            if (!InRoom) return;
+            if (!InRoom || gridScreen && gridScreen.InStack) return;
             var em = ExistingEventManager();
             // Los nombres sobre los coches solo con la carrera en marcha: antes de la salida, en la
             // pausa o en los resultados se solaparían con los menús del juego.
@@ -239,21 +236,14 @@ namespace ArtOfRallyMultijugador
             }
             UpdateHudBackground();
 
-            bool waiting = WaitingForStart && !GoReceived;
-            bool beforeStart = WaitingForStart; // incluye «¡preparados!»
-            string header = null;
-            if (waiting)
-            {
-                CountReady(out int ready, out int total);
-                header = "esperando a los pilotos  " + ready + "/" + total;
-            }
-            else if (beforeStart) header = "¡preparados!";
+            // La espera de los pilotos se ve en la parrilla; aquí solo la cuenta atrás de salida.
+            bool beforeStart = WaitingForStart;
+            string header = beforeStart ? "¡preparados!" : null;
             if (header != null && !Plan.Collisions) header += "  ·  sin colisiones";
-            bool button = waiting && IsHost;
 
-            const float rowH = 24f, width = 290f, buttonH = 34f;
+            const float rowH = 24f, width = 290f;
             var pad = hudBox.padding;
-            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH + (button ? buttonH + 8f : 0f);
+            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH;
             var box = new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h);
             GUI.Box(box, GUIContent.none, hudBox);
 
@@ -287,8 +277,6 @@ namespace ArtOfRallyMultijugador
                 y += rowH;
                 pos++;
             }
-
-            if (button && GUI.Button(new Rect(x, y + 8f, w, buttonH), "dar la salida ya", S.ButtonAccent)) ForceGo();
         }
 
         void DrawNameTags(EventManager em)

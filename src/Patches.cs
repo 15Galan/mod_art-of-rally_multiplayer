@@ -16,9 +16,9 @@ namespace ArtOfRallyMultijugador
             {
                 var mp = Mp.I;
                 if (mp == null || !(__instance is StageSceneManager)) return;
-                if (!mp.GridOffset(out Vector3 offset)) return;
-                Grid.Apply(__instance.playerManager, offset);
-                Plugin.Log.LogInfo($"Parrilla: casilla {mp.Plan.SlotOf(mp.Me.m_SteamID) + 1} de {mp.Plan.Grid.Count}.");
+                if (!mp.MyGridPose(out Vector3 ground, out Quaternion rot)) return;
+                Grid.Apply(__instance.playerManager, ground, rot);
+                Plugin.Log.LogInfo($"Parrilla: casilla {mp.Plan.SlotOf(mp.Me.m_SteamID) + 1} de {mp.Plan.Grid.Count} en {ground}.");
             }
             catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); }
         }
@@ -32,7 +32,7 @@ namespace ArtOfRallyMultijugador
         {
             try
             {
-                if (Mp.I != null && Mp.I.GridOffset(out Vector3 offset)) Grid.Apply(__instance, offset);
+                if (Mp.I != null && Mp.I.MyGridPose(out Vector3 ground, out Quaternion rot)) Grid.Apply(__instance, ground, rot);
             }
             catch (Exception e) { Plugin.Log.LogError("Parrilla (reinicio): " + e); }
         }
@@ -111,5 +111,94 @@ namespace ArtOfRallyMultijugador
     internal static class CarRotationPatch
     {
         static bool Prefix() => !(Mp.I != null && Mp.I.GarageScreenOpen);
+    }
+
+    /// <summary>En multijugador no se carga ningún fantasma.</summary>
+    [HarmonyPatch(typeof(GhostManager), nameof(GhostManager.InitializeGhost))]
+    internal static class NoGhostPatch
+    {
+        static bool Prefix() => !(Mp.I != null && Mp.I.InMpStage);
+    }
+
+    /// <summary>
+    /// Los tiempos de una carrera multijugador no se suben a la clasificación online de la
+    /// contrarreloj (con parrilla y colisiones no serían comparables) ni cuentan como récord.
+    /// </summary>
+    [HarmonyPatch(typeof(StageTimerManager), "UploadScoreToLeaderboard")]
+    internal static class NoLeaderboardPatch
+    {
+        static bool Prefix()
+        {
+            if (Mp.I == null || !Mp.I.InMpStage) return true;
+            Plugin.Log.LogInfo("Carrera multijugador: el tiempo no se sube a la clasificación.");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// En multijugador, al acabar (o saltar) la introducción se abre la parrilla del mod en lugar de
+    /// la pantalla previa del juego.
+    /// </summary>
+    [HarmonyPatch(typeof(PanelManager), nameof(PanelManager.AddPanelClearHistory))]
+    internal static class GridScreenPatch
+    {
+        static bool Prefix(Panel panel)
+        {
+            var mp = Mp.I;
+            if (mp == null || !mp.InMpStage || !Mp.IsPreStagePanel(panel)) return true;
+            try { mp.ShowGridScreen(); return false; }
+            catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); return true; }
+        }
+    }
+
+    /// <summary>
+    /// En multijugador, los títulos del tramo (menú de pausa, etc.) separan con «·» en lugar de
+    /// «|»: el título ya va en negrita y queda más limpio, como en las pantallas del mod.
+    /// </summary>
+    [HarmonyPatch(typeof(StagePanelTitleControl))]
+    internal static class TitleSeparatorPatch
+    {
+        [HarmonyPrefix, HarmonyPatch(nameof(StagePanelTitleControl.SetHeading))]
+        static void Heading(ref string text) => Fix(ref text);
+
+        [HarmonyPrefix, HarmonyPatch(nameof(StagePanelTitleControl.SetSubHeading))]
+        static void SubHeading(ref string text) => Fix(ref text);
+
+        static void Fix(ref string text)
+        {
+            if (Mp.I != null && Mp.I.InMpStage && text != null) text = text.Replace(" | ", "  ·  ");
+        }
+    }
+
+    /// <summary>
+    /// Las casillas de atrás quedan detrás del punto de salida, donde el juego cree que vas marcha
+    /// atrás o fuera de la carretera y recoloca el coche. Mientras se esté en la zona de parrilla no
+    /// se comprueba; al pasar el punto de salida vuelve la comprobación normal.
+    /// </summary>
+    [HarmonyPatch(typeof(OutOfBoundsManager), "FixedUpdate")]
+    internal static class GridOutOfBoundsPatch
+    {
+        static bool Prefix()
+        {
+            try
+            {
+                var mp = Mp.I;
+                if (mp == null || !mp.InMpStage) return true;
+                var car = Mp.ExistingEventManager()?.playerManager?.PlayerObject;
+                return !(car && Grid.InGridZone(car.transform.position, mp.Plan.Forward));
+            }
+            catch { return true; }
+        }
+    }
+
+    /// <summary>Menú de pausa multijugador, en cuanto el juego ha preparado el suyo.</summary>
+    [HarmonyPatch(typeof(PauseScreen), "Start")]
+    internal static class PauseScreenPatch
+    {
+        static void Postfix(PauseScreen __instance)
+        {
+            try { Mp.I?.PatchPauseScreen(__instance); }
+            catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); }
+        }
     }
 }

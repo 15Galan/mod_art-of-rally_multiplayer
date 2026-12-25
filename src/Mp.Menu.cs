@@ -50,6 +50,15 @@ namespace ArtOfRallyMultijugador
                 if (!entryButton) return;
             }
 
+            // De vuelta de una carrera, a la sala (si se sigue en ella).
+            // El juego, al volver de una contrarreloj, abre su selección de tramo: se cierra.
+            if (reopenRoom && InRoom && OnTimeAttackPanel) panels.GoBack();
+            if (reopenRoom && (!InRoom || TopPanel() == panels.MainPanel))
+            {
+                reopenRoom = false;
+                if (InRoom) OpenLobbyWindow();
+            }
+
             var top = TopPanel();
             // En el menú principal o en la sala (no en las condiciones ni en el garaje).
             bool idle = top == panels.MainPanel || EntryScreenOpen || RoomScreenOpen;
