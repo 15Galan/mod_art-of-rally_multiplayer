@@ -262,4 +262,20 @@ namespace ArtOfRallyMultiplayer
             catch (Exception e) { Plugin.Log.LogError("Pause: " + e); return true; }
         }
     }
+
+    /// <summary>
+    /// En multijugador no se puede reiniciar el tramo: solo se reiniciaría para uno mismo. La pausa
+    /// ya no tiene el botón, pero el atajo de reinicio rápido (cruceta abajo en el mando) llega
+    /// aquí y, en contrarreloj, reinicia al momento.
+    /// </summary>
+    [HarmonyPatch(typeof(PauseScreen), nameof(PauseScreen.Restart))]
+    internal static class NoRestartPatch
+    {
+        static bool Prefix()
+        {
+            if (Mp.I == null || !Mp.I.InMpStage) return true;
+            Mp.I.ShowNotice("en multijugador no se puede reiniciar el tramo.", 4f);
+            return false;
+        }
+    }
 }
