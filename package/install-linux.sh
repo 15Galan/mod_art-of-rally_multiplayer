@@ -153,7 +153,7 @@ echo
 titulo "¡Listo!"
 echo "    1. Abre art of rally desde Steam (el primer arranque con mods tarda algo más)."
 echo "    2. En el menú principal verás la opción \"multijugador\"."
-echo "    3. Crea una sala e invita a tus amigos, o únete con el código que te pasen."
+echo "    3. Crea una sala e invita a tus amigos, o entra en la sala de uno de ellos."
 echo
 echo "    ${D}Todos los pilotos necesitáis la misma versión del mod."
 echo "    Si algo falla, envía: $GAME/BepInEx/LogOutput.log${N}"

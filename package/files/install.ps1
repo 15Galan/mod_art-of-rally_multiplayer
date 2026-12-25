@@ -131,7 +131,7 @@ try {
 Titulo '¡Listo!'
 Write-Host '    1. Abre art of rally desde Steam (el primer arranque con mods tarda un poco más).' -ForegroundColor White
 Write-Host '    2. En el menú principal verás la opción "multijugador".' -ForegroundColor White
-Write-Host '    3. Crea una sala e invita a tus amigos, o únete con el código que te pasen.' -ForegroundColor White
+Write-Host '    3. Crea una sala e invita a tus amigos, o entra en la sala de uno de ellos.' -ForegroundColor White
 Write-Host ''
 Write-Host '    Todos los pilotos necesitáis esta misma versión del mod.' -ForegroundColor Gray
 Write-Host '    Si algo falla, envía el archivo:' -ForegroundColor Gray

@@ -30,32 +30,47 @@ si falta y copia el mod. Si no encuentra el juego te pedirá la carpeta
 CÓMO JUGAR
 =====================================================================
 
-En el menú principal aparece la opción "multijugador".
+En el menú principal aparece la opción "multijugador". Todo se maneja
+con el teclado o el mando, como el resto del juego.
 
-ANFITRIÓN
-  1. multijugador > crear sala.
-  2. Invita a tus amigos desde la lista de "amigos conectados", o pásales
-     el código de sala (botón "copiar").
-  3. Elige si hay colisiones entre coches (por defecto: sí).
-     Puedes expulsar a cualquiera con "expulsar".
-  4. Con 2 o más pilotos, pulsa "empezar carrera". Se abre el menú normal
-     de contrarreloj: elige país, tramo, sentido, clima y categoría, y
-     confirma. Después elige tu coche.
+LA SALA
+  - Anfitrión: multijugador > crear sala. Invita a tus amigos desde
+    "amigos conectados" o con "invitar desde steam". Puedes expulsar a
+    cualquiera eligiéndolo en la lista de pilotos.
+  - Invitados: acepta la invitación de Steam, o entra en
+    multijugador > "salas de tus amigos".
+  - Con 2 o más pilotos, el anfitrión pulsa "empezar carrera".
 
-INVITADOS
-  - Acepta la invitación de Steam (o multijugador > escribe el código > unirse).
-  - Cuando el anfitrión confirma el tramo, el juego te lleva directamente
-    al garaje con ese tramo ya elegido: elige y personaliza tu coche.
+LAS CONDICIONES
+  - El anfitrión elige país, tramo, sentido, clima, categoría y si hay
+    colisiones entre coches. Cualquiera de ellas puede ser "aleatorio".
+  - Los demás ven en directo lo que elige ("ver condiciones").
+
+EL GARAJE
+  - Elige coche y librea, y marca "listo".
+  - Cuando el primero marca "listo" empieza una cuenta atrás de 30 s.
+    Se sale al tramo cuando están todos listos o cuando se acaba.
 
 LA SALIDA
-  - Cada uno pulsa "empezar" en la pantalla previa del tramo.
-  - El juego espera a que estén todos listos y lanza la cuenta atrás a la
-    vez para todos. El anfitrión puede "dar la salida ya" si alguien tarda.
-  - Los coches salen en parrilla: dos columnas intercaladas (orden al azar).
-  - Arriba a la izquierda verás la clasificación en directo; al llegar a
-    meta, tu posición final.
-  - Al terminar, volved al menú: el anfitrión puede elegir otro tramo
-    directamente y los demás pasarán solos al garaje.
+  - Tras la introducción del tramo se ve la parrilla: dos columnas
+    intercaladas, en orden al azar.
+  - La salida es automática para todos a la vez cuando han llegado
+    todos (como mucho, a los 30 s).
+
+LA CARRERA
+  - A la derecha verás la clasificación en directo.
+  - La pausa no detiene la carrera: los demás siguen corriendo. Desde
+    ella puedes "abandonar y espectar" o "abandonar y salir".
+  - Cuando llega el primero, los demás tienen 60 s para terminar.
+
+LOS RESULTADOS
+  - Clasificación con tiempos y diferencias. Mientras alguien siga en el
+    tramo, la cámara le sigue: "siguiendo" (el primero o un piloto
+    concreto) y "cámara" (automática o helicóptero).
+  - Anfitrión: "otra carrera" vuelve a las condiciones con todos.
+    Cualquiera puede "volver a la sala".
+  - Si entras en la sala con una carrera en marcha, verás su
+    clasificación en directo y entrarás en la siguiente.
 
 =====================================================================
 PROBLEMAS
@@ -64,7 +79,8 @@ PROBLEMAS
   - No aparece "multijugador": BepInEx no está cargando. En Windows vuelve
     a ejecutar Install.bat. En Linux revisa las opciones de lanzamiento.
   - "No tienes el tramo": algún piloto no tiene el DLC de ese país.
-  - "Otra versión del mod": instalad todos el mismo ZIP.
+  - "otra versión" o "La sala usa otra versión del mod": instalad todos
+    el mismo ZIP.
   - Para cualquier fallo, envía el archivo
         <carpeta del juego>/BepInEx/LogOutput.log
 
