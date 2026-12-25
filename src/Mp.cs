@@ -96,6 +96,9 @@ namespace ArtOfRallyMultijugador
             try { TickGrid(now); }
             catch (Exception e) { LogOnce("Parrilla: " + e); }
 
+            try { TickPause(now); }
+            catch (Exception e) { LogOnce("Pausa: " + e); }
+
             try { TickBots(now); }
             catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
         }
