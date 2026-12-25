@@ -196,6 +196,23 @@ namespace ArtOfRallyMultijugador
         }
     }
 
+    /// <summary>
+    /// Al abandonar o quedarse fuera de tiempo, el mod termina tu tramo como un daño terminal: la
+    /// animación final dice entonces «abandono» o «fuera de tiempo» en lugar de «daño terminal».
+    /// </summary>
+    [HarmonyPatch(typeof(HudManager), nameof(HudManager.OnStageOver))]
+    internal static class EndTitlePatch
+    {
+        static void Postfix(HudManager __instance)
+        {
+            var mp = Mp.I;
+            if (mp == null || mp.EndTitle == null) return;
+            try { if (mp.InMpStage && __instance.TimeText) __instance.TimeText.text = mp.EndTitle; }
+            catch (Exception e) { Plugin.Log.LogError("Título del final: " + e); }
+            mp.EndTitle = null;
+        }
+    }
+
     /// <summary>Menú de pausa multijugador, en cuanto el juego ha preparado el suyo.</summary>
     [HarmonyPatch(typeof(PauseScreen), "Start")]
     internal static class PauseScreenPatch

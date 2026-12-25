@@ -12,6 +12,8 @@ namespace ArtOfRallyMultijugador
         const float FinishWindow = 60f;
         float raceEndAt = -1f;      // fin de la cuenta atrás (-1 = nadie ha llegado aún)
         internal bool RaceOver;     // la carrera se ha cerrado
+        /// <summary>Título del final en lugar de «daño terminal» cuando el mod cierra tu tramo (ver EndTitlePatch).</summary>
+        internal string EndTitle;
         int raceOverSentFor;        // (anfitrión) carrera ya cerrada
 
         /// <summary>Segundos que quedan para el cierre; -1 si no hay cuenta atrás.</summary>
@@ -120,6 +122,7 @@ namespace ArtOfRallyMultijugador
                 if (em != null && em.status == EventStatusEnums.EventStatus.UNDERWAY)
                 {
                     if (MpPaused) SetMpPaused(false, null);
+                    EndTitle = "fuera de tiempo";
                     em.OnEventOver(true); // como un daño terminal: el juego cierra el tramo
                 }
             }

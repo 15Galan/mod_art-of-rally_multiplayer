@@ -117,6 +117,7 @@ namespace ArtOfRallyMultijugador
             try
             {
                 pause.Resume();
+                EndTitle = "abandono";
                 GameEntryPoint.EventManager.OnEventOver(true);
             }
             catch (System.Exception e) { Plugin.Log.LogError("Abandono: " + e); }
