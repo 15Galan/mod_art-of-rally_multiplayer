@@ -201,4 +201,17 @@ namespace ArtOfRallyMultijugador
             catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); }
         }
     }
+
+    /// <summary>En multijugador la pausa no detiene la carrera: ver Mp.SetMpPaused.</summary>
+    [HarmonyPatch(typeof(EventManager), nameof(EventManager.ToggleStagePaused))]
+    internal static class MpPausePatch
+    {
+        static bool Prefix(EventManager __instance, Panel tempPanel)
+        {
+            var mp = Mp.I;
+            if (mp == null || !mp.InMpStage || __instance.status != EventStatusEnums.EventStatus.UNDERWAY) return true;
+            try { mp.SetMpPaused(!mp.MpPaused, tempPanel); return false; }
+            catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); return true; }
+        }
+    }
 }
