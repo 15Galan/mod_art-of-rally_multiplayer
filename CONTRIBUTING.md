@@ -186,6 +186,31 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🟢 Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente.
   - 🔴 Verla en directo como espectador, en lugar de solo la clasificación.
 
+### Errores conocidos
+
+- `fix/reinicio-rapido`
+  - 🔴 El atajo de reinicio rápido (cruceta abajo en el mando) reinicia el tramo solo para quien
+    lo pulsa: en contrarreloj, `ShortcutManager` llama a `RestartStage` al momento. Hay que
+    bloquearlo en multijugador; recolocar el coche y cambiar una rueda pinchada se mantienen.
+- `fix/colisiones`
+  - 🔴 Las colisiones no son simétricas: cada uno ve el coche del otro como un objeto cinemático
+    (de masa infinita), y el impacto solo mueve a quien lo nota en su juego.
+  - 🔴 El coche del anfitrión suele hacer de «tanque»: recibe el golpe, pero es el invitado quien
+    sale despedido.
+  - 🔴 Chocar por detrás no afecta al coche de delante: es como chocar con una pared que mantiene
+    su velocidad.
+- `fix/sonido-final`
+  - 🔴 Al terminar la carrera hay un ruido que petardea, como si se solapara la música o sonara
+    el coche (como antes los neumáticos).
+- `feat/coches-remotos-animados`
+  - 🔴 Los coches de los demás no giran las ruedas: son el modelo del garaje, sin sus scripts.
+  - 🔴 Tampoco encienden las luces de freno.
+- `fix/escena-garaje`
+  - 🔴 El garaje es siempre el de Japón de noche, sea cual sea el tramo.
+- `fix/seleccion-gris`
+  - 🔴 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
+    hasta pasar por encima. Falta saber cómo reproducirlo.
+
 ### Ideas para más adelante
 
 - Aceptar tramos de la comunidad (`CUSTOM`) si todos los de la sala tienen el mismo.
