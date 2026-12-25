@@ -3,7 +3,7 @@ using Cinemachine;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// En la parrilla, la cámara del juego (la de la pantalla previa, que enfoca tu coche) enfoca al
@@ -46,7 +46,7 @@ namespace ArtOfRallyMultijugador
                 gridCamRetargeted.Add(new Retargeted { Cam = cam, Follow = cam.Follow, LookAt = cam.LookAt });
                 if (follow) cam.Follow = pole;
                 if (look) cam.LookAt = pole;
-                Plugin.Log.LogInfo("Parrilla: la cámara " + cam.Name + " enfoca al primero.");
+                Plugin.Log.LogInfo("Grid: camera " + cam.Name + " now follows the pole sitter.");
             }
         }
 

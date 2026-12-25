@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Parrilla: ocupa el lugar de la pantalla previa del tramo, tras la introducción (o al
@@ -45,13 +45,13 @@ namespace ArtOfRallyMultijugador
             pm.AddPanelClearHistory(gridScreen.Panel);
             gridShownAt = Time.realtimeSinceStartup;
             nextGridRefresh = 0f;
-            Plugin.Log.LogInfo("Parrilla abierta.");
+            Plugin.Log.LogInfo("Grid opened.");
         }
 
         void BuildGridScreen(PanelManager pm)
         {
             var intro = pm.transform.Find("Stage/Intro");
-            var s = KitScreen.Create("Multijugador Parrilla", "parrilla", intro ? intro : pm.transform);
+            var s = KitScreen.Create("Multiplayer Grid", "parrilla", intro ? intro : pm.transform);
             var col = s.Column;
             gridHeading = Line(col, Kit.TextKind.Body, "", 1000f, 44f);
             gridSub = Line(col, Kit.TextKind.Info, "", 1000f, 36f);
@@ -74,7 +74,7 @@ namespace ArtOfRallyMultijugador
             if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
             if (!gridScreen || !gridScreen.InStack) { RestoreGridCamera(); return; }
             try { TickGridCamera(); }
-            catch (System.Exception e) { LogOnce("Cámara de la parrilla: " + e); }
+            catch (System.Exception e) { LogOnce("Grid camera: " + e); }
             if (now < nextGridRefresh) return;
             nextGridRefresh = now + 0.25f;
             RefreshGridScreen();
@@ -165,7 +165,7 @@ namespace ArtOfRallyMultijugador
                 if (gridScreen) gridScreen.Panel.IsBasePanel = false;
                 GameEntryPoint.EventManager.preStageScreen.StartStageIgnoreRepairs();
             }
-            catch (System.Exception e) { Plugin.Log.LogError("Salida desde la parrilla: " + e); }
+            catch (System.Exception e) { Plugin.Log.LogError("Start from the grid: " + e); }
         }
 
         /// <summary>Abandona sin salir del tramo.</summary>
@@ -173,14 +173,14 @@ namespace ArtOfRallyMultijugador
         {
             if (LocalPhase >= Phase.Finished) return;
             OnLocalFinished(true);
-            Plugin.Log.LogInfo("Abandono (espectador).");
+            Plugin.Log.LogInfo("Retired (spectating).");
         }
 
         /// <summary>Abandona y vuelve a la sala.</summary>
         void AbandonAndLeave()
         {
             if (LocalPhase < Phase.Finished) OnLocalFinished(true);
-            Plugin.Log.LogInfo("Abandono: vuelta a la sala.");
+            Plugin.Log.LogInfo("Retired: back to the room.");
             try { CarMaterialManager.DisableDirtLock(); } catch { }
             Time.timeScale = 1f;
             SceneLoader.LoadLevel(MainMenuScene);

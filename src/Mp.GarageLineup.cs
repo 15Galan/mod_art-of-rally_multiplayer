@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Garaje en 3D: los coches de los demás aparcados alrededor del tuyo, dentro de la escena del
@@ -100,7 +100,7 @@ namespace ArtOfRallyMultijugador
             var src = list[idx];
 
             var go = Object.Instantiate(src.CarGameObject, src.CarGameObject.transform.parent);
-            go.name = "MP garaje " + prefab;
+            go.name = "MP garage " + prefab;
             go.SetActive(true);
             var show = new ShowCar { Go = go };
             // Material propio: el del escaparate es compartido (repintarlo cambiaría tu coche).
@@ -175,7 +175,7 @@ namespace ArtOfRallyMultijugador
                 {
                     DestroyShowCar(car);
                     try { car = CreateShowCar(p.CarPrefab, livery); }
-                    catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: no se pudo mostrar el coche de " + p.Name + ": " + e.Message); car = null; }
+                    catch (System.Exception e) { Plugin.Log.LogWarning("Garage: could not show the car of " + p.Name + ": " + e.Message); car = null; }
                     if (car == null) { lineup.Remove(m.m_SteamID); continue; }
                     car.Key = key;
                     DimHeadlights(car.Go, false);
@@ -281,18 +281,18 @@ namespace ArtOfRallyMultijugador
             try
             {
                 WorldBounds(mine, out Bounds b);
-                var sb = new System.Text.StringBuilder("Escena del garaje: coche en " + mine.transform.position
-                    + ", escala " + mine.transform.lossyScale.x + ", tamaño " + b.size
-                    + "; cámara del juego en " + target.position + " mirando " + target.rotation.eulerAngles);
+                var sb = new System.Text.StringBuilder("Garage scene: car at " + mine.transform.position
+                    + ", scale " + mine.transform.lossyScale.x + ", size " + b.size
+                    + "; game camera at " + target.position + " looking at " + target.rotation.eulerAngles);
                 var diorama = GameObject.Find("CarChooserDiorama");
                 if (diorama)
                     foreach (var l in diorama.GetComponentsInChildren<Light>(true))
-                        sb.Append("; luz ").Append(l.name).Append(' ').Append(l.type).Append(" en ").Append(l.transform.position)
-                          .Append(" alcance ").Append(l.range).Append(" ángulo ").Append(l.spotAngle)
-                          .Append(l.isActiveAndEnabled ? "" : " (apagada)");
+                        sb.Append("; light ").Append(l.name).Append(' ').Append(l.type).Append(" at ").Append(l.transform.position)
+                          .Append(" range ").Append(l.range).Append(" angle ").Append(l.spotAngle)
+                          .Append(l.isActiveAndEnabled ? "" : " (disabled)");
                 Plugin.Log.LogInfo(sb.ToString());
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Garage: " + e.Message); }
         }
 
         static void DestroyShowCar(ShowCar c)

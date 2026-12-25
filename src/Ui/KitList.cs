@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Lista con desplazamiento: muestra un número fijo de filas y se mueve para que la fila
@@ -26,7 +26,7 @@ namespace ArtOfRallyMultijugador.Ui
             var hit = vp.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);
 
-            var c = KitScreen.Section(vp, "Contenido", width, 0f, false);
+            var c = KitScreen.Section(vp, "Content", width, 0f, false);
             var fitter = c.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var v = c.GetComponent<VerticalLayoutGroup>();

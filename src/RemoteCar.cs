@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Marca los objetos de coches remotos.</summary>
     internal sealed class RemoteCarTag : MonoBehaviour { }
@@ -40,7 +40,7 @@ namespace ArtOfRallyMultijugador
             var prefab = Resources.Load<GameObject>("Prefabs/Cars/" + prefabName + "/" + prefabName);
             if (prefab == null)
             {
-                Plugin.Log.LogWarning("No se encuentra el coche " + prefabName + "; se usa uno genérico.");
+                Plugin.Log.LogWarning("Car not found: " + prefabName + "; using a generic one.");
                 prefabName = "Car_Mini";
                 prefab = Resources.Load<GameObject>("Prefabs/Cars/Car_Mini/Car_Mini");
                 livery = null;
@@ -103,7 +103,7 @@ namespace ArtOfRallyMultijugador
                 if (weather == ConditionTypes.Weather.Rain) { light.intensity = 1.7f; SetVolumetric(volumetric, 0.09f); }
                 if (weather == ConditionTypes.Weather.Fog) { light.intensity = 0.4f; SetVolumetric(volumetric, 0.09f); }
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Faros del coche remoto: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Remote car headlights: " + e.Message); }
         }
 
         void Strip()
@@ -196,7 +196,7 @@ namespace ArtOfRallyMultijugador
                 block.Clear();
             }
             LiveryKey = LiveryKeyOf(livery);
-            Plugin.Log.LogInfo($"Librea de coche remoto {prefabName}: {source} (textura {(tex ? tex.name : "ninguna")}, {painted} piezas).");
+            Plugin.Log.LogInfo($"Remote car livery {prefabName}: {source} (texture {(tex ? tex.name : "none")}, {painted} parts).");
         }
 
         const string CarShaderName = "Custom/CarShader1";

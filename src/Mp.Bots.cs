@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Pilotos de prueba: participantes simulados por el anfitrión, para probar la sala,
@@ -53,7 +53,7 @@ namespace ArtOfRallyMultijugador
             var id = BotId(index);
             bots[id.m_SteamID] = new Bot { Index = index };
             Peers[id.m_SteamID] = new Peer { Id = id, Name = BotNames[index % BotNames.Length], LastSeen = Time.realtimeSinceStartup };
-            Plugin.Log.LogInfo("Piloto de prueba añadido: " + Peers[id.m_SteamID].Name);
+            Plugin.Log.LogInfo("Test driver added: " + Peers[id.m_SteamID].Name);
         }
 
         internal bool RemoveBot(CSteamID id)
@@ -130,9 +130,9 @@ namespace ArtOfRallyMultijugador
                     p.LiveryPath = l.TexturePath ?? "";
                     p.LiveryType = (int)l.Type;
                 }
-                Plugin.Log.LogInfo($"{p.Name}: coche {p.CarPrefab}, librea '{p.LiveryName}'.");
+                Plugin.Log.LogInfo($"{p.Name}: car {p.CarPrefab}, livery '{p.LiveryName}'.");
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Piloto de prueba sin coche: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Test driver without a car: " + e.Message); }
         }
 
         void TickBotRace(Peer p, Bot b, float now)
@@ -146,7 +146,7 @@ namespace ArtOfRallyMultijugador
                 p.Phase = Phase.Dnf;
                 p.FinishMs = -1;
                 b.Speed = 0f;
-                Plugin.Log.LogInfo(p.Name + " se queda fuera de tiempo (prueba).");
+                Plugin.Log.LogInfo(p.Name + " is out of time (test).");
                 return;
             }
 
@@ -224,14 +224,14 @@ namespace ArtOfRallyMultijugador
                 p.Phase = Phase.Dnf;
                 p.FinishMs = -1;
                 b.Speed = 0f;
-                Plugin.Log.LogInfo(p.Name + " abandona (prueba).");
+                Plugin.Log.LogInfo(p.Name + " retires (test).");
             }
             else if (b.Distance >= Track.EndDistance)
             {
                 p.Phase = Phase.Finished;
                 p.FinishMs = Mathf.RoundToInt((now - b.StartedAt) * 1000f);
                 b.Speed = 0f;
-                Plugin.Log.LogInfo($"{p.Name} llega a meta: {p.FinishMs} ms (prueba).");
+                Plugin.Log.LogInfo($"{p.Name} finishes: {p.FinishMs} ms (test).");
             }
             SendBotSnap(p, b, now, b.Speed);
         }

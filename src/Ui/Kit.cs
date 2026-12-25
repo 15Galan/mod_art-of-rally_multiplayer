@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Kit de interfaz: clona piezas reales del menú del juego (textos, botones, selectores
@@ -52,7 +52,7 @@ namespace ArtOfRallyMultijugador.Ui
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 holder = go.transform;
             }
-            if (!Ready) Plugin.Log.LogWarning("Kit de interfaz: faltan plantillas del menú del juego.");
+            if (!Ready) Plugin.Log.LogWarning("UI kit: game menu templates missing.");
             return Ready;
         }
 
@@ -66,7 +66,7 @@ namespace ArtOfRallyMultijugador.Ui
                 var hit = path.Contains("/") ? t.Find(path.Substring(first.Length + 1)) : t;
                 if (hit) return hit.gameObject;
             }
-            Plugin.Log.LogWarning("Plantilla no encontrada: " + path);
+            Plugin.Log.LogWarning("Template not found: " + path);
             return null;
         }
 
@@ -126,7 +126,7 @@ namespace ArtOfRallyMultijugador.Ui
                          : kind == TextKind.Header ? (header ? header : title)
                          : kind == TextKind.Body ? (body ? body : info)
                          : (info ? info : body);
-            var go = Clone(template, parent, name ?? ("Texto " + kind));
+            var go = Clone(template, parent, name ?? ("Text " + kind));
             var t = go.GetComponent<Text>();
             t.text = text;
             return t;

@@ -3,7 +3,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     [BepInPlugin(Guid, Name, Version)]
     [BepInProcess("artofrally.exe")]
@@ -11,8 +11,8 @@ namespace ArtOfRallyMultijugador
     [BepInProcess("artofrally")]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "es.srgalan.artofrally.multijugador";
-        public const string Name = "Multijugador";
+        public const string Guid = "es.srgalan.artofrally.multiplayer";
+        public const string Name = "Multiplayer";
         public const string Version = "1.0.0";
 
         /// <summary>Versión del protocolo de red. Todos los jugadores deben tener la misma.</summary>
@@ -24,16 +24,16 @@ namespace ArtOfRallyMultijugador
         private void Awake()
         {
             Log = Logger;
-            TestDrivers = Config.Bind("Pruebas", "PilotosDePrueba", false,
+            TestDrivers = Config.Bind("Testing", "TestDrivers", false,
                 "Muestra en la sala el botón para añadir pilotos simulados (solo el anfitrión). Para probar el mod sin amigos.");
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
-            var root = new GameObject("Multijugador");
+            var root = new GameObject("Multiplayer");
             DontDestroyOnLoad(root);
             root.hideFlags = HideFlags.HideAndDontSave;
             root.AddComponent<Mp>();
 
-            Logger.LogInfo($"Multijugador {Version} cargado.");
+            Logger.LogInfo($"Multiplayer {Version} loaded.");
         }
     }
 }

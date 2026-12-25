@@ -1,6 +1,6 @@
 ﻿#requires -version 5
 # Instalador del mod Multijugador para art of rally (Windows).
-# Lo lanza "Instalar.bat". No necesita permisos de administrador salvo que el juego
+# Lo lanza "Install.bat". No necesita permisos de administrador salvo que el juego
 # esté instalado en una carpeta protegida.
 
 param([switch]$Desinstalar)
@@ -10,7 +10,7 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $Host.UI.RawUI.WindowTitle = 'art of rally - Multijugador'
 
 $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ModDll  = Join-Path $Here 'Multijugador\ArtOfRallyMultijugador.dll'
+$ModDll  = Join-Path $Here 'Multiplayer\ArtOfRallyMultiplayer.dll'
 $BepSrc  = Join-Path $Here 'BepInEx-windows'
 $AppId   = '550320'
 
@@ -59,7 +59,7 @@ Write-Host ''
 Write-Host '   art of rally  ·  MULTIJUGADOR' -ForegroundColor White
 Write-Host '   Carreras simultáneas con amigos de Steam' -ForegroundColor Gray
 
-if (-not (Test-Path $ModDll)) { Fallo 'Falta Multijugador\ArtOfRallyMultijugador.dll. Descomprime el ZIP completo antes de instalar.'; Fin 1 }
+if (-not (Test-Path $ModDll)) { Fallo 'Falta Multiplayer\ArtOfRallyMultiplayer.dll. Descomprime el ZIP completo antes de instalar.'; Fin 1 }
 
 Titulo '1. Comprobaciones'
 Paso 'Buscando art of rally...'
@@ -79,11 +79,15 @@ if (-not $Game) {
 Bien "Juego: $Game"
 
 $Plugins = Join-Path $Game 'BepInEx\plugins'
-$Target  = Join-Path $Plugins 'Multijugador'
+$Target  = Join-Path $Plugins 'Multiplayer'
+$Legacy  = Join-Path $Plugins 'Multijugador'   # nombre de la carpeta hasta la v0.11.0
 
 if ($Desinstalar) {
     Titulo '2. Desinstalando'
-    if (Test-Path $Target) { Remove-Item $Target -Recurse -Force; Bien 'Mod eliminado.' } else { Aviso 'El mod no estaba instalado.' }
+    if ((Test-Path $Target) -or (Test-Path $Legacy)) {
+        foreach ($d in $Target, $Legacy) { if (Test-Path $d) { Remove-Item $d -Recurse -Force } }
+        Bien 'Mod eliminado.'
+    } else { Aviso 'El mod no estaba instalado.' }
     Write-Host '    BepInEx se deja instalado (no molesta). Para quitarlo del todo, borra' -ForegroundColor Gray
     Write-Host '    winhttp.dll, doorstop_config.ini y la carpeta BepInEx de la carpeta del juego.' -ForegroundColor Gray
     Fin 0
@@ -114,12 +118,12 @@ try {
     try { Get-ChildItem $Target -Recurse | Unblock-File -ErrorAction SilentlyContinue } catch {}
     try { Get-ChildItem (Join-Path $Game 'BepInEx') -Recurse -Filter *.dll | Unblock-File -ErrorAction SilentlyContinue } catch {}
     $a = (Get-FileHash $ModDll -Algorithm SHA256).Hash
-    $b = (Get-FileHash (Join-Path $Target 'ArtOfRallyMultijugador.dll') -Algorithm SHA256).Hash
+    $b = (Get-FileHash (Join-Path $Target 'ArtOfRallyMultiplayer.dll') -Algorithm SHA256).Hash
     if ($a -ne $b) { throw 'La copia del mod no coincide con el original.' }
     Bien "Mod copiado en $Target"
 } catch {
     Fallo $_.Exception.Message
-    Write-Host '    Si la carpeta del juego está protegida, haz clic derecho en Instalar.bat' -ForegroundColor Gray
+    Write-Host '    Si la carpeta del juego está protegida, haz clic derecho en Install.bat' -ForegroundColor Gray
     Write-Host '    y elige "Ejecutar como administrador".' -ForegroundColor Gray
     Fin 1
 }

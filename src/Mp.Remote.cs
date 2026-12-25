@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     public sealed partial class Mp
     {
@@ -47,11 +47,11 @@ namespace ArtOfRallyMultijugador
                     try
                     {
                         p.Car = RemoteCar.Create(p.CarPrefab, livery, last.Position, last.Rotation, collisions);
-                        Plugin.Log.LogInfo("Coche remoto creado: " + p.CarPrefab);
+                        Plugin.Log.LogInfo("Remote car created: " + p.CarPrefab);
                     }
                     catch (System.Exception e)
                     {
-                        Plugin.Log.LogError("No se pudo crear el coche remoto: " + e);
+                        Plugin.Log.LogError("Could not create the remote car: " + e);
                         p.CarPrefab = ""; // no reintentar en bucle
                     }
                     if (p.Car == null) continue;

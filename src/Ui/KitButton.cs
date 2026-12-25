@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Botón con el comportamiento de los del juego (CustomButton: color al seleccionar y sonidos),
@@ -24,7 +24,7 @@ namespace ArtOfRallyMultijugador.Ui
 
         internal static KitButton Create(Transform parent, string text, Action onClick, float width = -1f)
         {
-            var go = Kit.Clone(Kit.ButtonTemplate, parent, "Botón " + text);
+            var go = Kit.Clone(Kit.ButtonTemplate, parent, "Button " + text);
             var b = go.AddComponent<KitButton>();
             b.Text = text;
             if (onClick != null) b.onClick.AddListener(() => onClick());

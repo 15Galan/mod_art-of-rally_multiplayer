@@ -5,14 +5,14 @@ La misma DLL sirve para Windows, Linux nativo y Proton.
 
 ## Generar el paquete del mod para repartir
 
-La versión del mod se obtiene del fichero `ArtOfRallyMultijugador.csproj`.
+La versión del mod se obtiene del fichero `ArtOfRallyMultiplayer.csproj`.
 
 ```sh
-./crear-paquete.sh
+./build-package.sh
 ```
 
-El ZIP lleva `Instalar.bat` (Windows), `instalar-linux.sh`, `LEEME.txt` y BepInEx 5.4.23.6
-ya descomprimido. Las instrucciones para los jugadores están en `paquete/LEEME.txt`.
+El ZIP lleva `Install.bat` (Windows), `install-linux.sh`, `README.txt` y BepInEx 5.4.23.6
+ya descomprimido. Las instrucciones para los jugadores están en `package/README.txt`.
 
 Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -c Release -p:Install=true`.
 
@@ -61,7 +61,7 @@ Clasificación: los que llegan, por tiempo del cronómetro del juego; el resto, 
 | `fix/cursor-raton` | unida | El cursor del ratón no se ve en la ventana de sala. |
 | `fix/textos-estado` | unida | Los textos de estado de pilotos y amigos se cortan. |
 | `fix/personalizacion-coches` | unida | Los coches remotos salen con la librea por defecto, no la elegida. |
-| `feat/pilotos-de-prueba` | unida | Pilotos simulados para probar sin amigos (`[Pruebas] PilotosDePrueba`). |
+| `feat/pilotos-de-prueba` | unida | Pilotos simulados para probar sin amigos (`[Testing] TestDrivers`). |
 | `fix/posicion-hud` | unida | El panel de carrera tapa la interfaz del juego: llevarlo al borde derecho, centrado. |
 
 #### Modo multijugador propio

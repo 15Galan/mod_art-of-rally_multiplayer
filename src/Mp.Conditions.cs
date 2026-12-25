@@ -1,4 +1,4 @@
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Condiciones de la carrera: las edita el anfitrión y las ven los invitados.</summary>
     public sealed partial class Mp
@@ -94,7 +94,7 @@ namespace ArtOfRallyMultijugador
             LocalPhase = Phase.Garage;
             Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
             SendStateNow();
-            Plugin.Log.LogInfo($"Plan sorteado: área {p.Area}, tramo '{p.StageName}' ({(p.Forward ? "ida" : "vuelta")}), clima {p.Weather}, clase {p.CarClass}, secreto {p.Secret}, {p.Grid.Count} pilotos.");
+            Plugin.Log.LogInfo($"Plan drawn: area {p.Area}, stage '{p.StageName}' ({(p.Forward ? "forward" : "reverse")}), weather {p.Weather}, class {p.CarClass}, secret {p.Secret}, {p.Grid.Count} drivers.");
             ApplyPlan(p);
         }
     }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     public sealed partial class Mp
     {
@@ -195,7 +195,7 @@ namespace ArtOfRallyMultijugador
                 {
                     colour = img.color;
                     hudBgFromGame = true;
-                    Plugin.Log.LogInfo("Fondo del panel de carrera tomado del cronómetro: " + colour);
+                    Plugin.Log.LogInfo("Race panel background taken from the timer: " + colour);
                 }
             }
             catch { }

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Pantalla de condiciones: como el menú de contrarreloj, pero cada valor admite «aleatorio».
@@ -28,7 +28,7 @@ namespace ArtOfRallyMultijugador
         void BuildConditionsScreen()
         {
             if (condScreen) return;
-            var s = KitScreen.Create("Multijugador Condiciones", "multijugador");
+            var s = KitScreen.Create("Multiplayer Conditions", "multijugador");
             var col = s.Column;
             condInfo = Line(col, Kit.TextKind.Info, "", 1000f, 40f);
             KitScreen.Space(col, 20f);

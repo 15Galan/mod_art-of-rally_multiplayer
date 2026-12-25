@@ -9,14 +9,14 @@ INSTALACIÓN
 WINDOWS
   1. Cierra art of rally.
   2. Descomprime este ZIP (clic derecho > Extraer todo).
-  3. Doble clic en  Instalar.bat
+  3. Doble clic en  Install.bat
      (si Windows avisa "Windows protegió su PC": Más información > Ejecutar de todas formas)
   4. Abre el juego desde Steam. ¡Ya está!
 
 LINUX (nativo o Proton)
   1. Cierra art of rally y descomprime este ZIP.
   2. En una terminal, dentro de la carpeta descomprimida:
-         bash instalar-linux.sh
+         bash install-linux.sh
   3. Pon en Steam > art of rally > Propiedades > Opciones de lanzamiento
      la línea que te indica el instalador:
          nativo:  ./run_bepinex.sh %command%
@@ -62,11 +62,11 @@ PROBLEMAS
 =====================================================================
 
   - No aparece "multijugador": BepInEx no está cargando. En Windows vuelve
-    a ejecutar Instalar.bat. En Linux revisa las opciones de lanzamiento.
+    a ejecutar Install.bat. En Linux revisa las opciones de lanzamiento.
   - "No tienes el tramo": algún piloto no tiene el DLC de ese país.
   - "Otra versión del mod": instalad todos el mismo ZIP.
   - Para cualquier fallo, envía el archivo
         <carpeta del juego>/BepInEx/LogOutput.log
 
 DESINSTALAR
-  Windows: Desinstalar.bat     Linux: bash instalar-linux.sh --desinstalar
+  Windows: Uninstall.bat     Linux: bash install-linux.sh --desinstalar

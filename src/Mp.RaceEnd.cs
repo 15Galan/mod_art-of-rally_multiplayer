@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Cierre de la carrera: cuando llega el primero, el anfitrión pone en marcha una cuenta atrás
@@ -51,13 +51,13 @@ namespace ArtOfRallyMultijugador
             {
                 raceEndAt = now + FinishWindow;
                 Broadcast(Packet.Build(Msg.RaceEnd, w => { w.Write(Plan.RaceId); w.Write(FinishWindow); }), true);
-                Plugin.Log.LogInfo("Primero en meta: la carrera se cierra en " + FinishWindow + " s.");
+                Plugin.Log.LogInfo("First driver finished: the race closes in " + FinishWindow + " s.");
             }
             if (allDone || (raceEndAt > 0f && now >= raceEndAt))
             {
                 raceOverSentFor = Plan.RaceId;
                 Broadcast(Packet.Build(Msg.RaceOver, w => w.Write(Plan.RaceId)), true);
-                Plugin.Log.LogInfo(allDone ? "Han terminado todos: carrera cerrada." : "Fin de la cuenta atrás: carrera cerrada.");
+                Plugin.Log.LogInfo(allDone ? "Everyone finished: race closed." : "Countdown over: race closed.");
                 OnRaceOver(Plan.RaceId);
             }
         }
@@ -81,7 +81,7 @@ namespace ArtOfRallyMultijugador
                 parkedCar = car.GetComponent<CarController>();
                 parkedDrivetrain = car.GetComponent<Drivetrain>();
                 parkedWheels = car.GetComponentsInChildren<Wheel>();
-                Plugin.Log.LogInfo("Coche aparcado tras la meta.");
+                Plugin.Log.LogInfo("Car parked after the finish.");
             }
             if (parkedCar)
             {
@@ -115,7 +115,7 @@ namespace ArtOfRallyMultijugador
             if (Plan == null || Plan.RaceId != raceId || RaceOver) return;
             RaceOver = true;
             if (!InMpStage || LocalPhase >= Phase.Finished) return;
-            Plugin.Log.LogInfo("Carrera cerrada sin haber terminado.");
+            Plugin.Log.LogInfo("Race closed before you finished.");
             var em = ExistingEventManager();
             try
             {
@@ -126,7 +126,7 @@ namespace ArtOfRallyMultijugador
                     em.OnEventOver(true); // como un daño terminal: el juego cierra el tramo
                 }
             }
-            catch (System.Exception e) { Plugin.Log.LogError("Cierre de carrera: " + e); }
+            catch (System.Exception e) { Plugin.Log.LogError("Race close: " + e); }
             OnLocalFinished(true);
         }
     }

@@ -4,7 +4,7 @@ using Steamworks;
 using UnityEngine;
 using UnityEngine.Playables;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Modo espectador: con tu carrera terminada y los resultados abiertos, las cámaras de la
@@ -55,7 +55,7 @@ namespace ArtOfRallyMultijugador
             if (others != Spectating)
             {
                 Spectating = others;
-                Plugin.Log.LogInfo(others ? "Espectador: siguiendo a " + NameOf(SpecTarget) + "." : "Espectador: nadie en el tramo, a tu coche.");
+                Plugin.Log.LogInfo(others ? "Spectator: following " + NameOf(SpecTarget) + "." : "Spectator: nobody on the stage, back to your car.");
             }
             if (!specActive)
             {
@@ -93,7 +93,7 @@ namespace ArtOfRallyMultijugador
             var active = specBrain.ActiveVirtualCamera;
             if (active == null || ReferenceEquals(active, specLive)) return;
             if (specIntruders.Add(active.Name))
-                Plugin.Log.LogWarning("Espectador: se impone la cámara " + active.Name + " (prioridad " + active.Priority + ") sobre " + specLive.name + (specLive.isActiveAndEnabled ? "" : " (apagada)") + ".");
+                Plugin.Log.LogWarning("Spectator: camera " + active.Name + " (priority " + active.Priority + ") overrides " + specLive.name + (specLive.isActiveAndEnabled ? "" : " (disabled)") + ".");
             specLive.Priority = Mathf.Max(specLive.Priority, active.Priority + 1);
         }
 
@@ -140,7 +140,7 @@ namespace ArtOfRallyMultijugador
             if (specLive.Follow != specAnchor) specLive.Follow = target;
             if (specLive.LookAt != null || specDropLookAtFrame >= 0) specLive.LookAt = target;
             specLiveTarget = target;
-            Plugin.Log.LogInfo("Espectador: nuevo líder, " + NameOf(SpecTarget) + ".");
+            Plugin.Log.LogInfo("Spectator: new leader, " + NameOf(SpecTarget) + ".");
         }
 
         Transform SpecTransform(CSteamID id) =>
@@ -153,21 +153,21 @@ namespace ArtOfRallyMultijugador
             specHeli = new List<CinemachineVirtualCamera>();
             specPriorities.Clear();
             var root = GameObject.Find("ReplayCameras");
-            if (!root) { Plugin.Log.LogWarning("Espectador: no están las cámaras de la repetición."); return false; }
+            if (!root) { Plugin.Log.LogWarning("Spectator: replay cameras not found."); return false; }
             foreach (var cam in root.GetComponentsInChildren<CinemachineVirtualCamera>() /* como el juego: solo las encendidas */)
             {
                 var type = cam.GetComponent<ReplayCameraType>();
                 if (!type) continue;
                 // Dentro de otra cámara (p. ej. un grupo de Cinemachine) su prioridad no cuenta: la elige el grupo.
-                if (cam.ParentCamera != null) { Plugin.Log.LogInfo("Espectador: cámara " + cam.name + " dentro de " + cam.ParentCamera.Name + ", no se usa."); continue; }
+                if (cam.ParentCamera != null) { Plugin.Log.LogInfo("Spectator: camera " + cam.name + " inside " + cam.ParentCamera.Name + ", skipped."); continue; }
                 var b = type.cameraTypeBehaviour;
                 if (b == ReplayCameraType.CameraTypeBehaviour.GAMEPLAY) continue; // la de persecución no entra en el automático
                 if (b == ReplayCameraType.CameraTypeBehaviour.HELI) specHeli.Add(cam);
                 specCinematic.Add(cam);
                 specPriorities[cam] = cam.Priority;
             }
-            if (!specAnchor) specAnchor = new GameObject("MP espectador (punto de cámara)").transform;
-            Plugin.Log.LogInfo($"Espectador: {specCinematic.Count} cámaras ({specHeli.Count} de helicóptero).");
+            if (!specAnchor) specAnchor = new GameObject("MP spectator camera anchor").transform;
+            Plugin.Log.LogInfo($"Spectator: {specCinematic.Count} cameras ({specHeli.Count} helicopter).");
             return specCinematic.Count > 0;
         }
 
@@ -211,7 +211,7 @@ namespace ArtOfRallyMultijugador
                     break;
             }
             foreach (var c in specCinematic) if (c) c.Priority = c == cam ? 100 : 0; // por encima de la cámara de meta
-            Plugin.Log.LogInfo("Espectador: plano " + cam.name + " (" + b + ").");
+            Plugin.Log.LogInfo("Spectator: shot " + cam.name + " (" + b + ").");
             specLive = cam;
             specCheckAt = Time.realtimeSinceStartup + 1.5f; // tras la mezcla de planos
             specLiveTarget = target;
@@ -246,7 +246,7 @@ namespace ArtOfRallyMultijugador
             specFarClip = specFov = -1f;
             specLive = null;
             specLiveTarget = null;
-            Plugin.Log.LogInfo("Espectador: fuera.");
+            Plugin.Log.LogInfo("Spectator: off.");
         }
     }
 }

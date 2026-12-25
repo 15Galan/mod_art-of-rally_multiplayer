@@ -4,7 +4,7 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Coloca el coche en su casilla de parrilla al empezar el tramo.</summary>
     [HarmonyPatch(typeof(EventManager), nameof(EventManager.DoCarPositioning))]
@@ -18,9 +18,9 @@ namespace ArtOfRallyMultijugador
                 if (mp == null || !(__instance is StageSceneManager)) return;
                 if (!mp.MyGridPose(out Vector3 ground, out Quaternion rot)) return;
                 Grid.Apply(__instance.playerManager, ground, rot);
-                Plugin.Log.LogInfo($"Parrilla: casilla {mp.Plan.SlotOf(mp.Me.m_SteamID) + 1} de {mp.Plan.Grid.Count} en {ground}.");
+                Plugin.Log.LogInfo($"Grid: slot {mp.Plan.SlotOf(mp.Me.m_SteamID) + 1} of {mp.Plan.Grid.Count} at {ground}.");
             }
-            catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Grid: " + e); }
         }
     }
 
@@ -34,7 +34,7 @@ namespace ArtOfRallyMultijugador
             {
                 if (Mp.I != null && Mp.I.MyGridPose(out Vector3 ground, out Quaternion rot)) Grid.Apply(__instance, ground, rot);
             }
-            catch (Exception e) { Plugin.Log.LogError("Parrilla (reinicio): " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Grid (restart): " + e); }
         }
     }
 
@@ -77,7 +77,7 @@ namespace ArtOfRallyMultijugador
         static void Postfix(bool isTerminalDamage)
         {
             try { Mp.I?.OnLocalFinished(isTerminalDamage); }
-            catch (Exception e) { Plugin.Log.LogError("Meta: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Finish: " + e); }
         }
     }
 
@@ -99,7 +99,7 @@ namespace ArtOfRallyMultijugador
         static void Prefix()
         {
             try { Mp.I?.OnLoadFirstStage(); }
-            catch (Exception e) { Plugin.Log.LogError("Carga: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Load: " + e); }
         }
     }
 
@@ -130,7 +130,7 @@ namespace ArtOfRallyMultijugador
         static bool Prefix()
         {
             if (Mp.I == null || !Mp.I.InMpStage) return true;
-            Plugin.Log.LogInfo("Carrera multijugador: el tiempo no se sube a la clasificación.");
+            Plugin.Log.LogInfo("Multiplayer race: the time is not uploaded to the leaderboard.");
             return false;
         }
     }
@@ -151,7 +151,7 @@ namespace ArtOfRallyMultijugador
                 if (Mp.IsPreStagePanel(panel)) { mp.ShowGridScreen(); return false; }
                 if (Mp.IsPostStagePanel(panel)) { mp.ShowResultsScreen(); return false; }
             }
-            catch (Exception e) { Plugin.Log.LogError("Parrilla o resultados: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Grid or results: " + e); }
             return true;
         }
     }
@@ -208,7 +208,7 @@ namespace ArtOfRallyMultijugador
             var mp = Mp.I;
             if (mp == null || mp.EndTitle == null) return;
             try { if (mp.InMpStage && __instance.TimeText) __instance.TimeText.text = mp.EndTitle; }
-            catch (Exception e) { Plugin.Log.LogError("Título del final: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("End title: " + e); }
             mp.EndTitle = null;
         }
     }
@@ -220,7 +220,7 @@ namespace ArtOfRallyMultijugador
         static void Postfix(PauseScreen __instance)
         {
             try { Mp.I?.PatchPauseScreen(__instance); }
-            catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Pause: " + e); }
         }
     }
 
@@ -243,10 +243,10 @@ namespace ArtOfRallyMultijugador
                 Time.timeScale = 1f;
                 GameEntryPoint.EventManager.hudManager.HideReplayHud();
                 ControlSchemeManager.EnableUIMap(enabled: true);
-                Plugin.Log.LogInfo("Carrera multijugador: sin repetición de fondo.");
+                Plugin.Log.LogInfo("Multiplayer race: no background replay.");
                 return false;
             }
-            catch (Exception e) { Plugin.Log.LogError("Repetición: " + e); return true; }
+            catch (Exception e) { Plugin.Log.LogError("Replay: " + e); return true; }
         }
     }
 
@@ -259,7 +259,7 @@ namespace ArtOfRallyMultijugador
             var mp = Mp.I;
             if (mp == null || !mp.InMpStage || __instance.status != EventStatusEnums.EventStatus.UNDERWAY) return true;
             try { mp.SetMpPaused(!mp.MpPaused, tempPanel); return false; }
-            catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); return true; }
+            catch (Exception e) { Plugin.Log.LogError("Pause: " + e); return true; }
         }
     }
 }

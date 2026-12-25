@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Resultados: en lugar de la pantalla de fin de tramo del juego. Clasificación en directo
@@ -43,13 +43,13 @@ namespace ArtOfRallyMultijugador
             nextResultsRefresh = 0f;
             RefreshResultsScreen();
             pm.AddPanelClearHistory(resultsScreen.Panel);
-            Plugin.Log.LogInfo("Resultados abiertos.");
+            Plugin.Log.LogInfo("Results opened.");
         }
 
         void BuildResultsScreen(PanelManager pm)
         {
             var parent = pm.transform.Find("Stage/StageOver");
-            var s = KitScreen.Create("Multijugador Resultados", "resultados", parent ? parent : pm.transform);
+            var s = KitScreen.Create("Multiplayer Results", "resultados", parent ? parent : pm.transform);
             var col = s.Column;
             resultsHeading = Line(col, Kit.TextKind.Body, "", 1000f, 44f);
             resultsSub = Line(col, Kit.TextKind.Info, "", 1000f, 36f);
@@ -79,7 +79,7 @@ namespace ArtOfRallyMultijugador
         {
             if (!IsHost || !RaceOver || Plan == null) return;
             Broadcast(Packet.Build(Msg.Again, w => w.Write(Plan.RaceId)), true);
-            Plugin.Log.LogInfo("Otra carrera.");
+            Plugin.Log.LogInfo("Another race.");
             againAfterMenu = true;
             AbandonAndLeave();
         }

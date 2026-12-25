@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Controlador principal del mod (persistente entre escenas).</summary>
     public sealed partial class Mp : MonoBehaviour
@@ -82,40 +82,40 @@ namespace ArtOfRallyMultijugador
             float now = Time.realtimeSinceStartup;
             if (!SteamReady && Time.frameCount % 120 == 0) InitSteam();
             try { TickNetwork(now); }
-            catch (Exception e) { Plugin.Log.LogError("Red: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Network: " + e); }
 
             try { TickMenu(now); }
-            catch (Exception e) { LogOnce("Menú: " + e); }
+            catch (Exception e) { LogOnce("Menu: " + e); }
 
             try { TickGarage(now); }
-            catch (Exception e) { LogOnce("Garaje: " + e); }
+            catch (Exception e) { LogOnce("Garage: " + e); }
 
             try { TickStage(now); }
-            catch (Exception e) { LogOnce("Tramo: " + e); }
+            catch (Exception e) { LogOnce("Stage: " + e); }
 
             try { TickGrid(now); }
-            catch (Exception e) { LogOnce("Parrilla: " + e); }
+            catch (Exception e) { LogOnce("Grid: " + e); }
 
             try { TickPause(now); }
-            catch (Exception e) { LogOnce("Pausa: " + e); }
+            catch (Exception e) { LogOnce("Pause: " + e); }
 
             try { TickLiveRace(now); }
-            catch (Exception e) { LogOnce("Carrera en marcha: " + e); }
+            catch (Exception e) { LogOnce("Live race: " + e); }
 
             try { TickRaceEnd(now); }
-            catch (Exception e) { LogOnce("Cierre: " + e); }
+            catch (Exception e) { LogOnce("Race close: " + e); }
 
             try { TickResults(now); }
-            catch (Exception e) { LogOnce("Resultados: " + e); }
+            catch (Exception e) { LogOnce("Results: " + e); }
 
             try { TickParked(); }
-            catch (Exception e) { LogOnce("Coche aparcado: " + e); }
+            catch (Exception e) { LogOnce("Parked car: " + e); }
 
             try { TickSpectator(now); }
-            catch (Exception e) { LogOnce("Espectador: " + e); }
+            catch (Exception e) { LogOnce("Spectator: " + e); }
 
             try { TickBots(now); }
-            catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
+            catch (Exception e) { LogOnce("Test drivers: " + e); }
         }
 
         string lastLogged;
@@ -257,7 +257,7 @@ namespace ArtOfRallyMultijugador
             LocalPhase = Phase.Garage;
             Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
             SendStateNow();
-            Plugin.Log.LogInfo($"Plan enviado: área {p.Area}, tramo '{p.StageName}' ({(p.Forward ? "ida" : "vuelta")}), clima {p.Weather}, clase {p.CarClass}, {p.Grid.Count} pilotos.");
+            Plugin.Log.LogInfo($"Plan sent: area {p.Area}, stage '{p.StageName}' ({(p.Forward ? "forward" : "reverse")}), weather {p.Weather}, class {p.CarClass}, {p.Grid.Count} drivers.");
         }
 
         /// <summary>Estamos en el tramo de una carrera multijugador.</summary>
@@ -292,7 +292,7 @@ namespace ArtOfRallyMultijugador
             goSentTo.Clear();
             ResetRaceEnd();
             SendStateNow();
-            Plugin.Log.LogInfo("Cargando tramo multijugador " + Plan.RaceId);
+            Plugin.Log.LogInfo("Loading multiplayer stage " + Plan.RaceId);
         }
 
         // ------------------------------------------------------ invitado
@@ -511,7 +511,7 @@ namespace ArtOfRallyMultijugador
             }
             GoReceived = true;
             GoAt = Time.realtimeSinceStartup + GoDelay;
-            Plugin.Log.LogInfo("Salida dada.");
+            Plugin.Log.LogInfo("Start given.");
         }
 
         /// <summary>Fin del tramo (meta o daño terminal).</summary>
