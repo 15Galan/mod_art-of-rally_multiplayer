@@ -98,9 +98,14 @@ namespace ArtOfRallyMultijugador
                 c.Weather = RaceConditions.Random;
         }
 
+        float nextCondRefresh;
+
         void TickConditionsScreen()
         {
             if (!condScreen || !condScreen.InStack) return;
+            float now = Time.realtimeSinceStartup;
+            if (now < nextCondRefresh && !condDirty) return;
+            nextCondRefresh = now + 0.25f;
             // El anfitrión vigila que un piloto nuevo sin algún DLC no deje un país imposible.
             if (IsHost)
             {

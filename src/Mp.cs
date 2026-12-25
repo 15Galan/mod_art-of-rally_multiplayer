@@ -29,6 +29,7 @@ namespace ArtOfRallyMultijugador
         int setupRaceId;
         int racedRaceId;
         bool pendingApply;                  // (invitado) aplicar Plan en cuanto sea posible
+        bool guestShowConditions;           // (invitado) abrir la pantalla de condiciones en cuanto se pueda
         internal bool GoReceived;
         internal float GoAt;
         bool goSent;
@@ -131,6 +132,7 @@ namespace ArtOfRallyMultijugador
             HostSettingUp = false;
             GuestHostChoosing = false;
             pendingApply = false;
+            guestShowConditions = false;
         }
 
         // ------------------------------------------------------ coche local
@@ -148,7 +150,7 @@ namespace ArtOfRallyMultijugador
 
         // ------------------------------------------------------ anfitrión
 
-        /// <summary>El anfitrión pulsa "empezar carrera": abre el menú normal de contrarreloj.</summary>
+        /// <summary>El anfitrión pulsa "empezar carrera": abre la pantalla de condiciones.</summary>
         internal void HostBeginSetup()
         {
             if (!IsHost) return;
@@ -158,8 +160,11 @@ namespace ArtOfRallyMultijugador
             HostSettingUp = true;
             LocalPhase = Phase.Setup;
             Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+            var c = Conditions.Clone();
+            NormalizeConditions(c);
+            SetConditions(c);
             SendStateNow();
-            OpenTimeAttackFromMenu();
+            ShowConditionsScreen();
         }
 
         /// <summary>Construye el plan con la selección actual del menú de contrarreloj.</summary>
@@ -264,6 +269,7 @@ namespace ArtOfRallyMultijugador
         void OnHostSetup(int raceId)
         {
             GuestHostChoosing = true;
+            guestShowConditions = true;
             ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
         }
 
@@ -285,6 +291,7 @@ namespace ArtOfRallyMultijugador
 
         void OnCancel(int raceId)
         {
+            guestShowConditions = false;
             if (Plan != null && Plan.RaceId == raceId && !RaceActive)
             {
                 Plan = null;

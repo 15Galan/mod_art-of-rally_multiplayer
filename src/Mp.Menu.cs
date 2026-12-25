@@ -56,13 +56,23 @@ namespace ArtOfRallyMultijugador
             bool idle = top == panels.MainPanel || ModScreenOpen;
             TickEntryScreen();
             TickRoomScreen(now);
+            TickConditionsScreen();
             // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
             if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
             else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);
             else if (!InRoom && confirm.IsOpen) panels.GoBack(); // p. ej. «¿expulsar…?» tras quedarse sin sala
+            else if (!InRoom && ConditionsScreenOpen) panels.GoBack();
+            // Invitado: el anfitrión ha empezado a elegir las condiciones (se le muestran al momento)
+            // o ha cancelado (se vuelve a la sala).
+            if (!IsHost && guestShowConditions && (RoomScreenOpen || top == panels.MainPanel))
+            {
+                guestShowConditions = false;
+                ShowConditionsScreen();
+            }
+            else if (!IsHost && ConditionsScreenOpen && !GuestHostChoosing && Plan == null) panels.GoBack();
 
             // El anfitrión ha vuelto atrás sin cargar el tramo: se cancela.
-            if (IsHost && HostSettingUp && idle)
+            if (IsHost && HostSettingUp && idle && !applying && !ConditionsScreenOpen)
             {
                 HostSettingUp = false;
                 LocalPhase = Phase.Menu;
@@ -109,7 +119,7 @@ namespace ArtOfRallyMultijugador
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
             if (label && label.font) MenuFont = label.font;
 
-            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); }
+            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); }
             if (!entryButton)
             {
                 BuildEntry(anchor);
