@@ -60,6 +60,47 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        CarController parkedCar;
+        Drivetrain parkedDrivetrain;
+        Wheel[] parkedWheels;
+
+        /// <summary>
+        /// Tras la meta (sin la repetición del juego) tu coche queda congelado, pero el motor seguiría
+        /// empujando las ruedas, que patinarían contra el suelo: punto muerto, frenos y ruedas quietas.
+        /// </summary>
+        void TickParked()
+        {
+            var em = ExistingEventManager();
+            if (!InMpStage || LocalPhase < Phase.Finished || em == null || em.status != EventStatusEnums.EventStatus.FINISHED) return;
+            var car = em.playerManager?.PlayerObject;
+            if (!car) return;
+            if (!parkedCar || parkedCar.gameObject != car)
+            {
+                parkedCar = car.GetComponent<CarController>();
+                parkedDrivetrain = car.GetComponent<Drivetrain>();
+                parkedWheels = car.GetComponentsInChildren<Wheel>();
+                Plugin.Log.LogInfo("Coche aparcado tras la meta.");
+            }
+            if (parkedCar)
+            {
+                parkedCar.throttleInput = 0f;
+                parkedCar.brakeInput = 1f;
+                parkedCar.handbrakeInput = 1f;
+            }
+            if (parkedDrivetrain)
+            {
+                parkedDrivetrain.throttle = 0f;
+                parkedDrivetrain.gear = parkedDrivetrain.neutral;
+            }
+            foreach (var w in parkedWheels)
+            {
+                if (!w) continue;
+                w.angularVelocity = 0f;
+                w.brake = 1f;
+                w.handbrake = 1f;
+            }
+        }
+
         void OnRaceEnd(int raceId, float seconds, float rttToHost)
         {
             if (Plan == null || Plan.RaceId != raceId || RaceOver) return;
