@@ -2,5 +2,3 @@ bin/
 obj/
 dist/
 result
-# DLL copiada por build-package.sh al generar el ZIP
-package/files/Multiplayer/
