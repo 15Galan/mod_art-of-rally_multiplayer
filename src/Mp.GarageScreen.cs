@@ -198,7 +198,13 @@ namespace ArtOfRallyMultijugador
 
                 const float width = 315f; // ancho fijo de la columna
                 name.text = KitRow.Fit(name, NameOf(m), width);
-                detail.text = KitRow.Fit(detail, string.IsNullOrEmpty(carName) ? state : carName + "  ·  " + state, width);
+                string line = KitRow.Fit(detail, string.IsNullOrEmpty(carName) ? state : carName + "  ·  " + state, width);
+                // «listo» en naranja, como lo seleccionado.
+                bool ready = state == "listo" && line.EndsWith(state);
+                detail.supportRichText = true;
+                detail.text = ready
+                    ? line.Substring(0, line.Length - state.Length) + "<color=#" + ColorUtility.ToHtmlStringRGB(Kit.Selected) + ">" + state + "</color>"
+                    : line;
             }
         }
 
