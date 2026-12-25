@@ -186,7 +186,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🟢 Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente.
   - 🔴 Verla en directo como espectador, en lugar de solo la clasificación.
 - `feat/menu-un-jugador`
-  - 🟡 Los modos del juego pasan a una pantalla «un jugador», separada de «multijugador» en el
+  - 🟢 Los modos del juego pasan a una pantalla «un jugador», separada de «multijugador» en el
     menú principal.
 
 ### Errores conocidos
