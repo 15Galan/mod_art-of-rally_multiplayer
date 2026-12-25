@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Garaje: cada piloto elige coche y librea y marca «listo». El primer «listo» pone en marcha una
@@ -87,7 +87,7 @@ namespace ArtOfRallyMultijugador
             if (!IsHost || !InGarage || Plan == null) return;
             countdownEnd = launchAt = -1f;
             Broadcast(Packet.Build(Msg.Load, w => w.Write(Plan.RaceId)), true);
-            Plugin.Log.LogInfo("Salida al tramo " + Plan.RaceId);
+            Plugin.Log.LogInfo("Loading stage for race " + Plan.RaceId);
             LoadStageFromGarage();
         }
 

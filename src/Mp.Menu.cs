@@ -4,7 +4,7 @@ using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     public sealed partial class Mp
     {
@@ -126,7 +126,7 @@ namespace ArtOfRallyMultijugador
             if (!anchor) anchor = panels.OnlineEventsButton;
             if (!anchor || !anchor.gameObject.activeInHierarchy)
             {
-                Plugin.Log.LogWarning("No se encontró el botón de contrarreloj en el menú principal.");
+                Plugin.Log.LogWarning("Time attack button not found in the main menu.");
                 return;
             }
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
@@ -136,7 +136,7 @@ namespace ArtOfRallyMultijugador
             if (!entryButton)
             {
                 BuildEntry(anchor);
-                Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
+                Plugin.Log.LogInfo("'multijugador' button added to the main menu.");
             }
         }
 
@@ -145,7 +145,7 @@ namespace ArtOfRallyMultijugador
             var source = (RectTransform)anchor.transform;
             var parent = (RectTransform)source.parent;
             var clone = Instantiate(source.gameObject, parent, false);
-            clone.name = "Multijugador (Button)";
+            clone.name = "Multiplayer (Button)";
 
             // Fuera la lógica del botón original (y la traducción automática del texto).
             foreach (var c in clone.GetComponentsInChildren<Component>(true))
@@ -253,7 +253,7 @@ namespace ArtOfRallyMultijugador
             }
             catch (System.Exception e)
             {
-                Plugin.Log.LogError("No se pudo preparar el garaje: " + e);
+                Plugin.Log.LogError("Could not set up the garage: " + e);
                 ShowNotice("No se pudo abrir el garaje.", 8f);
             }
             finally { applying = false; }

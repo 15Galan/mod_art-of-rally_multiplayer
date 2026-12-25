@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Tarjeta del tramo del menú de contrarreloj (silueta del recorrido, firme y distancia).
@@ -16,7 +16,7 @@ namespace ArtOfRallyMultijugador.Ui
         internal static KitStageCard Create(Transform parent)
         {
             var card = new KitStageCard();
-            card.root = Kit.Clone(Kit.StageCardTemplate, parent, "Tarjeta del tramo", typeof(DisplayStageInfo));
+            card.root = Kit.Clone(Kit.StageCardTemplate, parent, "Stage card", typeof(DisplayStageInfo));
             card.info = card.root.GetComponent<DisplayStageInfo>();
             return card;
         }

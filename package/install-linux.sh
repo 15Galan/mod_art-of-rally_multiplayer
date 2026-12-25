@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Instalador del mod Multijugador para art of rally (Linux: nativo o Proton).
-# Uso:  bash instalar-linux.sh [--nativo|--proton] [--juego RUTA] [--desinstalar]
+# Uso:  bash install-linux.sh [--nativo|--proton] [--juego RUTA] [--desinstalar]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FILES="$HERE/archivos"
-DLL="$FILES/Multijugador/ArtOfRallyMultijugador.dll"
+FILES="$HERE/files"
+DLL="$FILES/Multiplayer/ArtOfRallyMultiplayer.dll"
 APPID=550320
 
 if [ -t 1 ]; then Y=$'\e[33m'; C=$'\e[36m'; G=$'\e[32m'; R=$'\e[31m'; D=$'\e[90m'; B=$'\e[1m'; N=$'\e[0m'; else Y= C= G= R= D= B= N=; fi
@@ -31,7 +31,7 @@ echo
 echo "   ${B}art of rally  ·  MULTIJUGADOR${N}"
 echo "   ${D}Carreras simultáneas con amigos de Steam${N}"
 
-[ -f "$DLL" ] || fallo "Falta archivos/Multijugador/ArtOfRallyMultijugador.dll. Descomprime el ZIP completo."
+[ -f "$DLL" ] || fallo "Falta files/Multiplayer/ArtOfRallyMultiplayer.dll. Descomprime el ZIP completo."
 
 titulo "1. Comprobaciones"
 if pgrep -x artofrally.x64 >/dev/null 2>&1 || pgrep -f 'artofrally\.exe' >/dev/null 2>&1; then
@@ -70,11 +70,12 @@ fi
 bien "Juego: $GAME"
 
 PLUGINS="$GAME/BepInEx/plugins"
-TARGET="$PLUGINS/Multijugador"
+TARGET="$PLUGINS/Multiplayer"
+LEGACY="$PLUGINS/Multijugador"   # nombre de la carpeta hasta la v0.11.0
 
 if [ "$UNINSTALL" = 1 ]; then
   titulo "2. Desinstalando"
-  if [ -d "$TARGET" ]; then rm -rf "$TARGET"; bien "Mod eliminado."; else aviso "El mod no estaba instalado."; fi
+  if [ -d "$TARGET" ] || [ -d "$LEGACY" ]; then rm -rf "$TARGET" "$LEGACY"; bien "Mod eliminado."; else aviso "El mod no estaba instalado."; fi
   exit 0
 fi
 
@@ -126,9 +127,10 @@ if [ -d "$PLUGINS/ParqueCerrado" ]; then
   mv "$PLUGINS/ParqueCerrado" "$bak"
   aviso "Había otro mod de multijugador (ParqueCerrado). Lo he apartado a: $bak"
 fi
+if [ -d "$LEGACY" ]; then rm -rf "$LEGACY"; bien "Versión anterior del mod eliminada."; fi
 mkdir -p "$TARGET"
 cp -f "$DLL" "$TARGET/"
-cmp -s "$DLL" "$TARGET/ArtOfRallyMultijugador.dll" || fallo "La copia del mod no coincide con el original."
+cmp -s "$DLL" "$TARGET/ArtOfRallyMultiplayer.dll" || fallo "La copia del mod no coincide con el original."
 bien "Mod copiado en $TARGET"
 
 titulo "4. Opciones de lanzamiento de Steam"
@@ -151,7 +153,7 @@ echo
 titulo "¡Listo!"
 echo "    1. Abre art of rally desde Steam (el primer arranque con mods tarda algo más)."
 echo "    2. En el menú principal verás la opción \"multijugador\"."
-echo "    3. Crea una sala e invita a tus amigos, o únete con el código que te pasen."
+echo "    3. Crea una sala e invita a tus amigos, o entra en la sala de uno de ellos."
 echo
 echo "    ${D}Todos los pilotos necesitáis la misma versión del mod."
 echo "    Si algo falla, envía: $GAME/BepInEx/LogOutput.log${N}"

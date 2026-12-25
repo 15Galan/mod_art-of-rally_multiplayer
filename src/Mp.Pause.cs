@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Menú de pausa del juego en una carrera multijugador: no detiene la carrera (los demás siguen
@@ -51,15 +51,15 @@ namespace ArtOfRallyMultijugador
             if (!InMpStage || pause == pausePatched) return;
             pausePatched = pause;
             var quit = pause.RetireButton;
-            pauseSpectate = CloneButton(quit, "MP abandonar y espectar", "abandonar y espectar", () => AbandonFromPause(pause, false));
-            pauseLeave = CloneButton(quit, "MP abandonar y salir", "abandonar y salir", () => AbandonFromPause(pause, true));
+            pauseSpectate = CloneButton(quit, "MP retire and spectate", "abandonar y espectar", () => AbandonFromPause(pause, false));
+            pauseLeave = CloneButton(quit, "MP retire and leave", "abandonar y salir", () => AbandonFromPause(pause, true));
             // Reiniciar desincronizaría la carrera; salir al menú lo cubre «abandonar y salir».
             pause.RestartButton.gameObject.SetActive(false);
             // El modo foto congela la escena.
             var photo = quit.transform.parent.Find("PhotoMode (Button)");
             if (photo) photo.gameObject.SetActive(false);
             quit.gameObject.SetActive(false);
-            Plugin.Log.LogInfo("Menú de pausa multijugador preparado.");
+            Plugin.Log.LogInfo("Multiplayer pause menu ready.");
         }
 
         /// <summary>
@@ -120,7 +120,7 @@ namespace ArtOfRallyMultijugador
                 EndTitle = "abandono";
                 GameEntryPoint.EventManager.OnEventOver(true);
             }
-            catch (System.Exception e) { Plugin.Log.LogError("Abandono: " + e); }
+            catch (System.Exception e) { Plugin.Log.LogError("Retire: " + e); }
             AbandonAndSpectate(); // por si el juego no ha avisado del final
         }
     }

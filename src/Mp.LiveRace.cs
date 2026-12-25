@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Carrera en marcha vista desde la sala: quien entra con una carrera empezada (o vuelve antes a
@@ -36,7 +36,7 @@ namespace ArtOfRallyMultijugador
             if (RaceActive || Plan != null || GuestHostChoosing || now - lastRaceInfoAt > RaceInfoInterval * 3f)
             {
                 LiveRace = null;
-                Plugin.Log.LogInfo("Carrera en marcha: terminada.");
+                Plugin.Log.LogInfo("Live race: over.");
             }
         }
 
@@ -44,7 +44,7 @@ namespace ArtOfRallyMultijugador
         {
             if (RaceActive || Plan != null || GuestHostChoosing) return;
             if (LiveRace == null || LiveRace.RaceId != p.RaceId)
-                Plugin.Log.LogInfo("Carrera en marcha: " + p.StageName + ", " + p.Grid.Count + " pilotos. Entrarás en la siguiente.");
+                Plugin.Log.LogInfo("Live race: " + p.StageName + ", " + p.Grid.Count + " drivers. You will join the next one.");
             LiveRace = p;
             lastRaceInfoAt = Time.realtimeSinceStartup;
         }

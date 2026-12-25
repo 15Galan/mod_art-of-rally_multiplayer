@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Fila de lista clonada de las entradas de clasificación del juego
@@ -20,7 +20,7 @@ namespace ArtOfRallyMultijugador.Ui
 
         internal static KitRow Create(Transform parent, bool selectable)
         {
-            var go = Kit.Clone(Kit.RowTemplate, parent, "Fila");
+            var go = Kit.Clone(Kit.RowTemplate, parent, "Row");
             var r = go.AddComponent<KitRow>();
             r.Bind();
             r.transition = Transition.None;

@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <AssemblyName>ArtOfRallyMultijugador</AssemblyName>
-    <RootNamespace>ArtOfRallyMultijugador</RootNamespace>
+    <AssemblyName>ArtOfRallyMultiplayer</AssemblyName>
+    <RootNamespace>ArtOfRallyMultiplayer</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Version>1.0.0</Version>
     <Nullable>disable</Nullable>
@@ -51,7 +51,7 @@
 
   <!-- dotnet build -p:Install=true copia la DLL a BepInEx/plugins -->
   <Target Name="InstallPlugin" AfterTargets="Build" Condition="'$(Install)' == 'true'">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)/plugins/Multijugador" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)/plugins/Multiplayer" />
   </Target>
 
 </Project>

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using Steamworks;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Pantallas de la sala hechas con el kit de interfaz (piezas del propio juego).</summary>
     public sealed partial class Mp
@@ -36,7 +36,7 @@ namespace ArtOfRallyMultijugador
         void BuildEntryScreen()
         {
             if (entryScreen) return;
-            var s = KitScreen.Create("Multijugador Entrada", "multijugador");
+            var s = KitScreen.Create("Multiplayer Entry", "multijugador");
             var col = s.Column;
             Line(col, Kit.TextKind.Info, "Carreras simultáneas con tus amigos de Steam, hasta " + MaxPlayers + " pilotos.", 1000f, 40f);
             KitScreen.Space(col, 20f);
@@ -44,7 +44,7 @@ namespace ArtOfRallyMultijugador
             entryCreate = KitButton.Create(col, "crear sala", CreateLobby);
             KitScreen.Space(col, 30f);
             Line(col, Kit.TextKind.Header, "salas de tus amigos", 700f, 40f);
-            entryRooms = KitList.Create(col, "Salas", 700f, 8);
+            entryRooms = KitList.Create(col, "Rooms", 700f, 8);
             entryRooms.SetEmptyText("Ninguno de tus amigos tiene una sala abierta ahora mismo.");
             KitScreen.Space(col, 20f);
             entryStatus = Line(col, Kit.TextKind.Info, "", 1000f, 80f);
@@ -126,12 +126,12 @@ namespace ArtOfRallyMultijugador
         void BuildRoomScreen()
         {
             if (roomScreen) return;
-            var s = KitScreen.Create("Multijugador Sala", "sala");
+            var s = KitScreen.Create("Multiplayer Room", "sala");
             var col = s.Column;
             const float leftW = 700f;
 
             roomPlayersHeader = Line(col, Kit.TextKind.Header, "", leftW, 40f);
-            roomPlayers = KitList.Create(col, "Pilotos", leftW, MaxPlayers);
+            roomPlayers = KitList.Create(col, "Drivers", leftW, MaxPlayers);
             KitScreen.Space(col, 10f);
             roomStatus = Line(col, Kit.TextKind.Info, "", leftW, 60f);
             KitScreen.Space(col, 10f);
@@ -144,12 +144,12 @@ namespace ArtOfRallyMultijugador
                 confirm.Ask("¿salir de la sala?", "salir", LeaveLobby));
 
             // Columna derecha: amigos.
-            var right = KitScreen.Section(s.transform, "Columna amigos", 640f, 800f, false);
+            var right = KitScreen.Section(s.transform, "Friends column", 640f, 800f, false);
             right.anchorMin = right.anchorMax = new Vector2(0f, 0.5f);
             right.pivot = new Vector2(0f, 1f);
             right.anchoredPosition = new Vector2(145f + leftW + 80f, 290f);
             roomFriendsHeader = Line(right, Kit.TextKind.Header, "amigos conectados", 640f, 40f);
-            roomFriends = KitList.Create(right, "Amigos", 640f, 16);
+            roomFriends = KitList.Create(right, "Friends", 640f, 16);
             roomFriends.SetEmptyText("No hay amigos conectados en Steam.");
 
             // En su lugar, mientras haya una carrera en marcha en la que no estás: su clasificación.

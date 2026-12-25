@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>Pantalla de confirmación «sí / no», como la de salir del juego.</summary>
     internal sealed class KitConfirm
@@ -16,7 +16,7 @@ namespace ArtOfRallyMultijugador.Ui
 
         void Build()
         {
-            screen = KitScreen.Create("Multijugador Confirmar", "");
+            screen = KitScreen.Create("Multiplayer Confirm", "");
             question = screen.Title;
             yes = KitButton.Create(screen.Column, "sí", Accept);
             no = KitButton.Create(screen.Column, "no", () => screen.Close());

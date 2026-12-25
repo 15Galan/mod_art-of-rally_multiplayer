@@ -5,7 +5,7 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Pantalla del mod: un Panel del juego (entra en su pila, con su fundido, su botón «atrás»
@@ -59,7 +59,7 @@ namespace ArtOfRallyMultijugador.Ui
             // El título conserva la posición de la plantilla (arriba a la izquierda).
             s.Title = Kit.Text(rt, Kit.TextKind.Title, title, "TextTitle");
 
-            var col = new GameObject("Columna", typeof(RectTransform));
+            var col = new GameObject("Column", typeof(RectTransform));
             s.Column = (RectTransform)col.transform;
             s.Column.SetParent(rt, false);
             s.Column.anchorMin = s.Column.anchorMax = new Vector2(0f, 0.5f);
@@ -107,7 +107,7 @@ namespace ArtOfRallyMultijugador.Ui
         /// <summary>Hueco vertical.</summary>
         internal static void Space(Transform parent, float height)
         {
-            var go = new GameObject("Hueco", typeof(RectTransform));
+            var go = new GameObject("Spacer", typeof(RectTransform));
             go.transform.SetParent(parent, false);
             ((RectTransform)go.transform).sizeDelta = new Vector2(10f, height);
         }

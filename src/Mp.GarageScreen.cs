@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using ArtOfRallyMultijugador.Ui;
+using ArtOfRallyMultiplayer.Ui;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Pantalla del garaje: coche y librea con el coche 3D del menú del juego, «listo» y la lista
@@ -27,7 +27,7 @@ namespace ArtOfRallyMultijugador
         void BuildGarageScreen()
         {
             if (garageScreen) return;
-            var s = KitScreen.Create("Multijugador Garaje", "garaje");
+            var s = KitScreen.Create("Multiplayer Garage", "garaje");
             var col = s.Column;
             const float w = 560f;   // tercio izquierdo de la pantalla
             const float valueX = 470f; // valores más cerca de las etiquetas que en la contrarreloj (620)
@@ -75,7 +75,7 @@ namespace ArtOfRallyMultijugador
             int index = Mathf.Clamp(SaveGame.GetInt(cls.ToString()), 0, Mathf.Max(0, garageCars.Count - 1));
             garageCar.SetOptions(names, index);
             try { CarChooser()?.InitForCarChooser(); }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: no se pudo mostrar el coche 3D: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Garage: could not show the 3D car: " + e.Message); }
             SelectGarageCar(index);
         }
 
@@ -90,7 +90,7 @@ namespace ArtOfRallyMultijugador
                 CarChooser()?.UnInitForCarChooser();
                 if (panels) panels.MoveCameraToDefault();
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Garage: " + e.Message); }
         }
 
         void SelectGarageCar(int index)
@@ -134,7 +134,7 @@ namespace ArtOfRallyMultijugador
         /// </summary>
         void BuildGarageColumns(Transform screen)
         {
-            var strip = new GameObject("Pilotos garaje", typeof(RectTransform));
+            var strip = new GameObject("Garage drivers", typeof(RectTransform));
             var rt = (RectTransform)strip.transform;
             rt.SetParent(screen, false);
             // Dos tercios derechos (desde el 40 % del ancho, donde empieza la escena).
@@ -153,7 +153,7 @@ namespace ArtOfRallyMultijugador
             garageDetails = new Text[MaxPlayers - 1];
             for (int i = 0; i < garageNames.Length; i++)
             {
-                var col = new GameObject("Piloto " + (i + 1), typeof(RectTransform));
+                var col = new GameObject("Driver " + (i + 1), typeof(RectTransform));
                 col.transform.SetParent(strip.transform, false);
                 var v = col.AddComponent<VerticalLayoutGroup>();
                 v.childControlWidth = v.childControlHeight = true;

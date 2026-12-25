@@ -2,7 +2,7 @@ using I2.Loc;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador.Ui
+namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
     /// Datos del coche del garaje del juego (bandera, motor, aspiración, transmisión,
@@ -20,7 +20,7 @@ namespace ArtOfRallyMultijugador.Ui
         internal static KitCarSpecs Create(Transform parent, float width, float valueX)
         {
             var k = new KitCarSpecs();
-            var holder = KitScreen.Section(parent, "Datos del coche", width, Height, false);
+            var holder = KitScreen.Section(parent, "Car specs", width, Height, false);
             Object.DestroyImmediate(holder.GetComponent<VerticalLayoutGroup>());
             var go = Kit.Clone(Kit.SpecsTemplate, holder, "Specs");
             var history = go.transform.Find("History");
@@ -74,7 +74,7 @@ namespace ArtOfRallyMultijugador.Ui
                 string code = CountryCode(s.Country);
                 if (flag) flag.sprite = code != null ? Resources.Load<Sprite>("Sprites/CountryFlags/" + code) : null;
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Datos del coche: " + e.Message); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Car specs: " + e.Message); }
         }
 
         static void Set(Text t, string s) { if (t) t.text = s; }

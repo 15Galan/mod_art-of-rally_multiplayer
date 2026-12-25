@@ -5,7 +5,7 @@ using System.Text;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     internal sealed class Peer
     {
@@ -108,7 +108,7 @@ namespace ArtOfRallyMultijugador
                 crCreated = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
                 crEnter = CallResult<LobbyEnter_t>.Create(OnLobbyEnter);
                 SteamReady = true;
-                Plugin.Log.LogInfo("Steam listo.");
+                Plugin.Log.LogInfo("Steam ready.");
 
                 // El juego se abrió desde una invitación: "+connect_lobby <id>"
                 string[] args = Environment.GetCommandLineArgs();
@@ -116,7 +116,7 @@ namespace ArtOfRallyMultijugador
                 {
                     if (args[i] == "+connect_lobby" && ulong.TryParse(args[i + 1], out ulong id))
                     {
-                        Plugin.Log.LogInfo("Abierto desde una invitación de Steam.");
+                        Plugin.Log.LogInfo("Launched from a Steam invite.");
                         JoinLobby(new CSteamID(id));
                     }
                 }
@@ -124,7 +124,7 @@ namespace ArtOfRallyMultijugador
             catch (Exception e)
             {
                 SteamReady = false;
-                Plugin.Log.LogError("No se pudo iniciar Steam: " + e);
+                Plugin.Log.LogError("Could not start Steam: " + e);
             }
         }
 
@@ -165,7 +165,7 @@ namespace ArtOfRallyMultijugador
             kicked.Clear();
             OnLeftRoom();
             Status = null;
-            Plugin.Log.LogInfo("Has salido de la sala.");
+            Plugin.Log.LogInfo("You left the room.");
         }
 
         void OnLobbyCreated(LobbyCreated_t r, bool ioFailure)
@@ -184,7 +184,7 @@ namespace ArtOfRallyMultijugador
             Status = null;
             RefreshMembers();
             nextFriendsRefresh = 0;
-            Plugin.Log.LogInfo("Sala creada.");
+            Plugin.Log.LogInfo("Room created.");
         }
 
         void OnLobbyEnter(LobbyEnter_t r, bool ioFailure)
@@ -219,7 +219,7 @@ namespace ArtOfRallyMultijugador
             PendingInviteLobby = CSteamID.Nil;
             RefreshMembers();
             SendStateNow();
-            Plugin.Log.LogInfo("Has entrado en la sala de " + NameOf(Owner) + ".");
+            Plugin.Log.LogInfo("You joined the room of " + NameOf(Owner) + ".");
             OnEnteredRoom();
         }
 
@@ -242,7 +242,7 @@ namespace ArtOfRallyMultijugador
         void OnJoinRequested(GameLobbyJoinRequested_t r)
         {
             // El jugador ha aceptado una invitación desde Steam con el juego abierto.
-            Plugin.Log.LogInfo("Invitación aceptada desde Steam.");
+            Plugin.Log.LogInfo("Invite accepted from Steam.");
             JoinLobby(r.m_steamIDLobby);
         }
 
@@ -269,7 +269,7 @@ namespace ArtOfRallyMultijugador
 
         void OnConnectFail(P2PSessionConnectFail_t r)
         {
-            Plugin.Log.LogWarning("Fallo de conexión P2P con un piloto: " + (EP2PSessionError)r.m_eP2PSessionError);
+            Plugin.Log.LogWarning("P2P connection failure with a driver: " + (EP2PSessionError)r.m_eP2PSessionError);
         }
 
         internal bool IsMember(CSteamID id)
@@ -359,7 +359,7 @@ namespace ArtOfRallyMultijugador
             if (RemoveBot(id)) return;
             kicked.Add(id.m_SteamID);
             Send(id, Packet.Build(Msg.Kick, null), true);
-            Plugin.Log.LogInfo("Piloto expulsado de la sala.");
+            Plugin.Log.LogInfo("Driver kicked from the room.");
         }
 
         internal void Invite(CSteamID friend)
@@ -441,7 +441,7 @@ namespace ArtOfRallyMultijugador
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning("Paquete inválido: " + e.Message);
+                    Plugin.Log.LogWarning("Invalid packet: " + e.Message);
                 }
             }
         }
@@ -548,8 +548,8 @@ namespace ArtOfRallyMultijugador
             if (car.prefab != null && key != lastSentCar)
             {
                 lastSentCar = key;
-                Plugin.Log.LogInfo("Tu coche: " + car.prefab + ", librea " + (car.livery == null ? "ninguna" : car.livery.Type + " '" + car.livery.Name + "'")
-                    + (car.livery != null && car.livery.Type == Livery.LiveryType.UGCDisk ? " (personalizada: los demás verán la genérica)" : ""));
+                Plugin.Log.LogInfo("Your car: " + car.prefab + ", livery " + (car.livery == null ? "none" : car.livery.Type + " '" + car.livery.Name + "'")
+                    + (car.livery != null && car.livery.Type == Livery.LiveryType.UGCDisk ? " (custom: the others will see the generic one)" : ""));
             }
             return Packet.Build(Msg.State, w =>
             {
