@@ -80,6 +80,7 @@ namespace ArtOfRallyMultijugador
         void OnGaragePopped()
         {
             GarageReady = false;
+            ClearLineup();
             // Al cargar el tramo la escena cambia sola; solo hay que deshacer el garaje al volver atrás.
             if (RaceActive) return;
             try
