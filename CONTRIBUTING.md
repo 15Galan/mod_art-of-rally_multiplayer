@@ -229,8 +229,6 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 - `feat/coches-remotos-animados`
   - 🔴 Los coches de los demás no giran las ruedas: son el modelo del garaje, sin sus scripts.
   - 🔴 Tampoco encienden las luces de freno.
-- `fix/escena-garaje`
-  - 🔴 El garaje es siempre el de Japón de noche, sea cual sea el tramo.
 - `fix/seleccion-gris`
   - 🔴 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
     hasta pasar por encima. Falta saber cómo reproducirlo.
