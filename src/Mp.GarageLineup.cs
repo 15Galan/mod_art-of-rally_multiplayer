@@ -115,17 +115,9 @@ namespace ArtOfRallyMultijugador
             return show;
         }
 
-        /// <summary>Tu coche queda en su orientación: con esta cámara girarlo descolocaría la escena.</summary>
-        void KeepDisplayedCarStill()
-        {
-            var d = DisplayedCar();
-            if (d != null && d.CarGameObject.transform.eulerAngles != d.GetDefaultCarRotation()) d.ResetRotation();
-        }
-
         void TickLineup(float now)
         {
             if (!GarageScreenOpen || Plan == null) { ClearLineup(); return; }
-            KeepDisplayedCarStill();
             if (now < nextLineup) return;
             nextLineup = now + 0.2f;
 
