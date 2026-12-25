@@ -211,10 +211,23 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🔴 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
     hasta pasar por encima. Falta saber cómo reproducirlo.
 
-### Ideas para más adelante
+### Ideas
 
-- Aceptar tramos de la comunidad (`CUSTOM`) si todos los de la sala tienen el mismo.
-- Mod aparte de «coches y tramos adicionales»:
-  - coches nuevos sobre la física de uno existente;
-  - zonas de salto que recolocan pasada la rampa;
-  - edificios que se vuelven transparentes.
+Modos de juego, además de la carrera de un tramo que hay ahora:
+
+- **Rally por etapas**: varios tramos seguidos, como el modo carrera del juego.
+  - Clasificación por tiempo acumulado.
+  - Los daños se arrastran de un tramo a otro, con reparaciones entre tramos.
+- **Carrera por equipos**: la clasificación suma los tiempos o los puestos de cada equipo.
+
+Mejoras:
+
+- **Pilotos con fantasmas**: que los pilotos de prueba reproduzcan fantasmas de récords del juego
+  (los tuyos o los de las clasificaciones) en lugar de ir por la línea central como en un
+  Scalextric.
+  - Así conducen como una persona: frenan, derrapan y van a ritmo de récord.
+- **Actualización automática**: al arrancar, el mod comprueba en las versiones de GitHub si hay
+  una nueva.
+  - Avisa en el menú y, si el jugador acepta, descarga la DLL nueva y la instala para la próxima
+    vez que abra el juego.
+  - Así nadie se queda con una versión distinta a la de sus amigos.
