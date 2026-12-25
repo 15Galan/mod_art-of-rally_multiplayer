@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace ArtOfRallyMultijugador
 {
     /// <summary>
-    /// Menú de pausa del juego en una carrera multijugador: se mantienen sus opciones útiles
-    /// (seguir, recuperar coche, ajustes…) y «reiniciar» y «salir al menú» se cambian por
-    /// «abandonar y espectar» y «abandonar y salir».
+    /// Menú de pausa del juego en una carrera multijugador: no detiene la carrera (los demás siguen
+    /// corriendo), mantiene sus opciones útiles (seguir, recuperar coche, ajustes…) y cambia
+    /// «reiniciar», «salir al menú» y el modo foto por «abandonar y salir».
     /// </summary>
     public sealed partial class Mp
     {
@@ -16,10 +16,17 @@ namespace ArtOfRallyMultijugador
         Button pauseSpectate, pauseLeave;
         float nextPauseNav;
 
+        /// <summary>Menú de pausa abierto sin detener la carrera.</summary>
+        internal bool MpPaused;
+
         void TickPause(float now)
         {
             var em = ExistingEventManager();
             var pause = em?.pauseScreen;
+            // Si el menú se ha cerrado por otro camino («atrás»), se vuelve a conducir.
+            // Si el tramo ha terminado mientras tanto, el juego ya ha puesto sus controles de menú.
+            if (MpPaused && (em == null || em.status != EventStatusEnums.EventStatus.UNDERWAY)) MpPaused = false;
+            else if (MpPaused && UIManager.Instance.PanelManager.IsPanelStackEmpty()) SetMpPaused(false, null);
             // Se prepara tras su Start (la primera vez que se abre), ver PauseScreenPatch.
             if (!pause || !InMpStage || pause != pausePatched) return;
             // El juego retoca la navegación (p. ej. al aparecer «reparar pinchazo»): se rehace en orden.
@@ -50,8 +57,39 @@ namespace ArtOfRallyMultijugador
             pauseSpectate.gameObject.SetActive(false);
             // Reiniciar desincronizaría la carrera; salir al menú lo cubre «abandonar y salir».
             pause.RestartButton.gameObject.SetActive(false);
+            // El modo foto congela la escena.
+            var photo = quit.transform.parent.Find("PhotoMode (Button)");
+            if (photo) photo.gameObject.SetActive(false);
             quit.gameObject.SetActive(false);
             Plugin.Log.LogInfo("Menú de pausa multijugador preparado.");
+        }
+
+        /// <summary>
+        /// En lugar de ToggleStagePaused: abre o cierra el menú y cambia los controles entre menú y
+        /// conducción, pero el tramo sigue en marcha (cronómetro, física, repetición y los demás).
+        /// </summary>
+        internal void SetMpPaused(bool paused, Panel panel)
+        {
+            if (paused == MpPaused) return;
+            MpPaused = paused;
+            var em = GameEntryPoint.EventManager;
+            var pm = UIManager.Instance.PanelManager;
+            if (paused)
+            {
+                ControlSchemeManager.EnableUIMap(enabled: true);
+                if (panel) pm.AddPanelClearHistory(panel);
+                VibrationSingleton.instance.Pause();
+                em.hudManager.HideStageHud();
+                em.hudManager.HideCountdownHud();
+            }
+            else
+            {
+                var pause = em.pauseScreen ? em.pauseScreen.GetComponent<Panel>() : null;
+                if (!pm.IsPanelStackEmpty() && pm.Peek() == pause) pm.GoBack();
+                ControlSchemeManager.EnableDefaultMap(enabled: true);
+                VibrationSingleton.instance.UnPause();
+                if (em.status == EventStatusEnums.EventStatus.UNDERWAY) em.hudManager.ShowStageHud();
+            }
         }
 
         static Button CloneButton(Button template, string name, string text, System.Action onClick)
