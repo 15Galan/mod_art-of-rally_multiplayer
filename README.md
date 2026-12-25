@@ -53,7 +53,7 @@ Clasificación: los que llegan, por tiempo del cronómetro del juego; el resto, 
 | `fix/textos-estado` | unida | Los textos de estado de pilotos y amigos se cortan. |
 | `fix/personalizacion-coches` | unida | Los coches remotos salen con la librea por defecto, no la elegida. |
 | `feat/pilotos-de-prueba` | unida | Pilotos simulados para probar sin amigos (`[Pruebas] PilotosDePrueba`). |
-| `fix/posicion-hud` | en prueba | El panel de carrera tapa la interfaz del juego: llevarlo al borde derecho, centrado. |
+| `fix/posicion-hud` | unida | El panel de carrera tapa la interfaz del juego: llevarlo al borde derecho, centrado. |
 
 #### Modo multijugador propio
 
@@ -61,17 +61,17 @@ En lugar de sincronizar el menú de contrarreloj, el modo tiene pantallas propia
 del juego (fuente, paneles, botones, selectores). Por dentro el tramo se sigue cargando con los datos
 de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada del jugador.
 
-| Rama | Qué resuelve |
-|---|---|
-| `feat/kit-interfaz` | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
-| `feat/pantalla-sala` | Sala: pilotos, amigos, código, invitaciones y expulsiones. |
-| `feat/pantalla-condiciones` | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
-| `feat/pantalla-garaje` | Cada piloto elige coche y librea y marca «listo». |
-| `feat/parrilla-salida` | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
-| `feat/pausa-multijugador` | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
-| `feat/pantalla-resultados` | Clasificación final, «otra carrera» y «volver a la sala». |
-| `feat/modo-espectador` | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
-| `feat/unirse-en-carrera` | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
+| Rama | Estado | Qué resuelve |
+|---|---|---|
+| `feat/kit-interfaz` | unida | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
+| `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
+| `feat/pantalla-condiciones` | pendiente | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
+| `feat/pantalla-garaje` | pendiente | Cada piloto elige coche y librea y marca «listo». |
+| `feat/parrilla-salida` | pendiente | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
+| `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
+| `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
+| `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
+| `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
 
 #### Ideas para más adelante
 
