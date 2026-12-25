@@ -22,6 +22,7 @@ namespace ArtOfRallyMultijugador
         public float Progress;
         public int FinishMs = -1;
         public int Version;
+        public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -323,6 +324,27 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        /// <summary>Países que tiene este jugador (Australia es un DLC), como máscara de bits.</summary>
+        internal static int LocalAreas()
+        {
+            int mask = 0;
+            try { foreach (var a in AreaManager.GetActiveAreas()) mask |= 1 << (int)a; }
+            catch { mask = -1; }
+            return mask;
+        }
+
+        /// <summary>Países que tienen todos los pilotos de la sala (los de prueba los tienen todos).</summary>
+        internal int CommonAreas()
+        {
+            int mask = LocalAreas();
+            foreach (var m in Members())
+            {
+                if (m == Me || IsBot(m)) continue;
+                if (Peers.TryGetValue(m.m_SteamID, out var p) && p.Areas != -1) mask &= p.Areas;
+            }
+            return mask;
+        }
+
         internal string NameOf(CSteamID id)
         {
             if (id == Me) return SteamFriends.GetPersonaName();
@@ -439,6 +461,7 @@ namespace ArtOfRallyMultijugador
                     from.LiveryPath = r.ReadString();
                     from.LiveryType = r.ReadInt32();
                     from.FinishMs = r.ReadInt32();
+                    from.Areas = r.ReadInt32();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -515,6 +538,7 @@ namespace ArtOfRallyMultijugador
                 w.Write(car.livery?.TexturePath ?? "");
                 w.Write(car.livery != null ? (int)car.livery.Type : 0);
                 w.Write(LocalFinishMs);
+                w.Write(LocalAreas());
             });
         }
 
