@@ -33,6 +33,7 @@ namespace ArtOfRallyMultijugador
         public string Name;
         public bool PlayingThisGame;
         public bool InOtherGame;
+        public CSteamID Lobby;     // sala de art of rally en la que está (Nil si ninguna)
     }
 
     /// <summary>Sala de Steam + mensajería P2P.</summary>
@@ -41,6 +42,8 @@ namespace ArtOfRallyMultijugador
         internal const int MaxPlayers = 6;
         const string DataKey = "aormp";
         const string CollisionKey = "col";
+        internal const string MembersKey = "n";     // pilotos en la sala (lo publica el anfitrión)
+        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha
         const int Channel = 0;
 
         internal CSteamID Lobby = CSteamID.Nil;
@@ -72,7 +75,6 @@ namespace ArtOfRallyMultijugador
         internal CSteamID Me => SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
         internal CSteamID Owner => InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
         internal bool IsHost => InRoom && Owner == Me;
-        internal string Code => InRoom ? LobbyCode.Encode(Lobby.m_SteamID) : "";
 
         internal bool Collisions
         {
@@ -130,17 +132,7 @@ namespace ArtOfRallyMultijugador
         {
             if (!SteamReady || Busy || InRoom) return;
             Busy = true; Error = null; Status = "Creando sala…";
-            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, MaxPlayers));
-        }
-
-        internal void JoinByCode(string code)
-        {
-            if (!LobbyCode.TryDecode(code, out ulong id))
-            {
-                Error = "Código no válido.";
-                return;
-            }
-            JoinLobby(new CSteamID(id));
+            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, MaxPlayers));
         }
 
         internal void JoinLobby(CSteamID lobby)
@@ -190,7 +182,7 @@ namespace ArtOfRallyMultijugador
             Status = null;
             RefreshMembers();
             nextFriendsRefresh = 0;
-            Plugin.Log.LogInfo("Sala creada: " + Code);
+            Plugin.Log.LogInfo("Sala creada.");
         }
 
         void OnLobbyEnter(LobbyEnter_t r, bool ioFailure)
@@ -225,7 +217,7 @@ namespace ArtOfRallyMultijugador
             PendingInviteLobby = CSteamID.Nil;
             RefreshMembers();
             SendStateNow();
-            Plugin.Log.LogInfo("Has entrado en la sala " + Code);
+            Plugin.Log.LogInfo("Has entrado en la sala de " + NameOf(Owner) + ".");
             OnEnteredRoom();
         }
 
@@ -373,12 +365,15 @@ namespace ArtOfRallyMultijugador
                 if (state == EPersonaState.k_EPersonaStateOffline) continue;
                 bool playing = SteamFriends.GetFriendGamePlayed(f, out FriendGameInfo_t info);
                 bool thisGame = playing && info.m_gameID.AppID().m_AppId == app;
+                var lobby = thisGame && info.m_steamIDLobby.IsValid() ? info.m_steamIDLobby : CSteamID.Nil;
+                if (lobby != CSteamID.Nil) SteamMatchmaking.RequestLobbyData(lobby); // datos de la sala (versión, pilotos)
                 Friends.Add(new FriendEntry
                 {
                     Id = f,
                     Name = SteamFriends.GetFriendPersonaName(f),
                     PlayingThisGame = thisGame,
                     InOtherGame = playing && !thisGame,
+                    Lobby = lobby,
                 });
             }
             Friends.Sort((a, b) =>
@@ -527,23 +522,37 @@ namespace ArtOfRallyMultijugador
         {
             if (!SteamReady) return;
             PumpNetwork();
+            if (now >= nextFriendsRefresh && LobbyWindowOpen)
+            {
+                nextFriendsRefresh = now + 3f;
+                RefreshFriends();
+            }
             if (!InRoom) return;
             if (now >= nextHeartbeat)
             {
                 nextHeartbeat = now + 1f;
                 RefreshMembers();
                 Broadcast(BuildState(), true);
+                if (IsHost) PublishLobbyInfo();
             }
             if (now >= nextPing)
             {
                 nextPing = now + 1f;
                 Broadcast(Packet.Build(Msg.Ping, w => w.Write(now)), false);
             }
-            if (now >= nextFriendsRefresh && LobbyWindowOpen)
-            {
-                nextFriendsRefresh = now + 3f;
-                RefreshFriends();
-            }
+        }
+
+        string publishedInfo;
+
+        /// <summary>El anfitrión publica en la sala cuántos pilotos hay y si están en carrera (lo ven los amigos).</summary>
+        void PublishLobbyInfo()
+        {
+            string n = Members().Count.ToString(), race = RaceActive ? "1" : "0";
+            string key = Lobby.m_SteamID + "|" + n + "|" + race; // incluye la sala: se republica al cambiar de sala
+            if (publishedInfo == key) return;
+            publishedInfo = key;
+            SteamMatchmaking.SetLobbyData(Lobby, MembersKey, n);
+            SteamMatchmaking.SetLobbyData(Lobby, RaceKey, race);
         }
 
         internal void ForceFriendsRefresh() => nextFriendsRefresh = 0;

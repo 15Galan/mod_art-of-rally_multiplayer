@@ -18,10 +18,11 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 
 | Pieza | Archivo |
 |---|---|
-| Sala de Steam (lobby, máx. 6), invitaciones, expulsar, P2P | `src/Mp.Net.cs` |
-| Código de sala = ID del lobby en base32 (`K3F-9QZT`) | `src/Protocol.cs` (`LobbyCode`) |
-| Botón «multijugador» (clon del de contrarreloj) y panel propio en la pila de paneles del juego | `src/Mp.Menu.cs` |
-| Ventana de sala y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
+| Sala de Steam solo para amigos (máx. 6), salas de los amigos, invitaciones, expulsar, P2P | `src/Mp.Net.cs` |
+| Botón «multijugador» (clon del de contrarreloj) en el menú principal | `src/Mp.Menu.cs` |
+| Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas) | `src/Ui/` |
+| Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
+| Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
 | Progreso en el tramo con los waypoints del juego | `src/StageTrack.cs` |

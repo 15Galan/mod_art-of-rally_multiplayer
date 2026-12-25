@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace ArtOfRallyMultijugador.Ui
 {
     /// <summary>
-    /// Kit de interfaz: clona piezas reales del menú del juego (textos, botones, selectores,
-    /// filas, campos de texto) y les quita la lógica del juego, dejando solo lo visual y los
+    /// Kit de interfaz: clona piezas reales del menú del juego (textos, botones, selectores
+    /// y filas) y les quita la lógica del juego, dejando solo lo visual y los
     /// componentes Style* que aplican el modo oscuro y la escala de interfaz.
     /// </summary>
     internal static class Kit
@@ -19,11 +19,10 @@ namespace ArtOfRallyMultijugador.Ui
         const string BodyPath = "Choose Car/Specs/History";
         const string ButtonPath = "Race/VerticalLayoutGroup/Career (Button)";
         const string HeaderPath = "ExitGame/PanelConfirmation/Header1";
-        const string InputPath = "AuthorizeCurseForge/ButtonList/Email Address (InputField)";
 
         static PanelManager panels;
         static Transform holder;     // contenedor inactivo donde se preparan los clones
-        static GameObject title, selector, row, info, body, button, header, input;
+        static GameObject title, selector, row, info, body, button, header;
 
         internal static PanelManager Panels => panels;
         internal static bool Ready => panels && title && selector && row && button;
@@ -42,7 +41,6 @@ namespace ArtOfRallyMultijugador.Ui
             body = Find(root, BodyPath);
             button = Find(root, ButtonPath);
             header = Find(root, HeaderPath);
-            input = Find(root, InputPath);
             if (!holder)
             {
                 var go = new GameObject("MP kit holder");
@@ -112,7 +110,6 @@ namespace ArtOfRallyMultijugador.Ui
         internal static GameObject SelectorTemplate => selector;
         internal static GameObject RowTemplate => row;
         internal static GameObject ButtonTemplate => button;
-        internal static GameObject InputTemplate => input;
 
         /// <summary>Tipos de texto disponibles, cada uno clonado de un texto real del juego.</summary>
         internal enum TextKind { Title, Header, Body, Info }

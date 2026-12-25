@@ -121,48 +121,4 @@ namespace ArtOfRallyMultijugador
             }
         }
     }
-
-    /// <summary>
-    /// Convierte el identificador de sala de Steam (64 bits) en un código corto.
-    /// Los lobbies de Steam comparten siempre los 32 bits altos, así que el código
-    /// suele quedar en 7 caracteres (p. ej. "K3F-9QZT").
-    /// </summary>
-    internal static class LobbyCode
-    {
-        const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32
-        const ulong LobbyBase = 0x0186000000000000UL;
-
-        public static string Encode(ulong lobbyId)
-        {
-            ulong v = lobbyId ^ LobbyBase;
-            var sb = new StringBuilder();
-            do { sb.Insert(0, Alphabet[(int)(v & 31)]); v >>= 5; } while (v != 0);
-            string s = sb.ToString();
-            if (s.Length > 3) s = s.Substring(0, 3) + "-" + s.Substring(3);
-            return s;
-        }
-
-        public static bool TryDecode(string code, out ulong lobbyId)
-        {
-            lobbyId = 0;
-            if (string.IsNullOrEmpty(code)) return false;
-            ulong v = 0;
-            int digits = 0;
-            foreach (char raw in code.Trim().ToUpperInvariant())
-            {
-                char c = raw;
-                if (c == '-' || c == ' ' || c == '_') continue;
-                if (c == 'O') c = '0';
-                if (c == 'I' || c == 'L') c = '1';
-                int d = Alphabet.IndexOf(c);
-                if (d < 0) return false;
-                if (digits >= 13) return false;
-                v = (v << 5) | (uint)d;
-                digits++;
-            }
-            if (digits < 4) return false;
-            lobbyId = v ^ LobbyBase;
-            return true;
-        }
-    }
 }
