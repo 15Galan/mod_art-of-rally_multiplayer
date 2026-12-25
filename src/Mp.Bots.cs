@@ -140,6 +140,15 @@ namespace ArtOfRallyMultijugador
             if (Plan == null || !Plan.Grid.Contains(p.Id.m_SteamID)) { p.Phase = Phase.Menu; return; }
             p.RaceId = Plan.RaceId;
             if (p.Phase == Phase.Finished || p.Phase == Phase.Dnf) { SendBotSnap(p, b, now, 0f); return; }
+            if (RaceOver && p.Phase == Phase.Racing)
+            {
+                // Como un jugador real: con la carrera cerrada, queda sin terminar.
+                p.Phase = Phase.Dnf;
+                p.FinishMs = -1;
+                b.Speed = 0f;
+                Plugin.Log.LogInfo(p.Name + " se queda fuera de tiempo (prueba).");
+                return;
+            }
 
             var em = ExistingEventManager() as StageSceneManager;
             var pm = em?.playerManager;
