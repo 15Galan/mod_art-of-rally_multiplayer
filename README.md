@@ -22,6 +22,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Botón «multijugador» (clon del de contrarreloj) en el menú principal | `src/Mp.Menu.cs` |
 | Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas) | `src/Ui/` |
 | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
+| Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
@@ -65,7 +66,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 |---|---|---|
 | `feat/kit-interfaz` | unida | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
 | `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
-| `feat/pantalla-condiciones` | pendiente | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
+| `feat/pantalla-condiciones` | en prueba | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
 | `feat/pantalla-garaje` | pendiente | Cada piloto elige coche y librea y marca «listo». |
 | `feat/parrilla-salida` | pendiente | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
