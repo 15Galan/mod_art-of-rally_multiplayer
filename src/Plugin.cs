@@ -16,7 +16,7 @@ namespace ArtOfRallyMultijugador
         public const string Version = "1.0.0";
 
         /// <summary>Versión del protocolo de red. Todos los jugadores deben tener la misma.</summary>
-        public const int ProtocolVersion = 2;
+        public const int ProtocolVersion = 3;
 
         internal static ManualLogSource Log;
         internal static BepInEx.Configuration.ConfigEntry<bool> TestDrivers;

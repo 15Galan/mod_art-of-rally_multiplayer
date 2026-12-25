@@ -17,6 +17,7 @@ namespace ArtOfRallyMultijugador
             public int Index;
             public int RaceId;           // carrera para la que se preparó
             public float ReadyAt;        // momento en que pulsa "empezar"
+            public float GarageReadyAt;  // momento en que marca «listo» en el garaje
             public bool OnGrid;
             public Vector3 GridPos;
             public float Lateral, Lane;  // desplazamiento lateral inicial y carril de crucero
@@ -95,16 +96,19 @@ namespace ArtOfRallyMultijugador
             {
                 p.RaceId = 0;
                 p.Phase = HostSettingUp ? Phase.Setup : Phase.Menu;
+                p.GarageReady = false;
                 p.FinishMs = -1;
                 return;
             }
             if (b.RaceId != Plan.RaceId)
             {
                 b.RaceId = Plan.RaceId;
+                b.GarageReadyAt = Time.realtimeSinceStartup + Random.Range(1.5f, 5f);
                 PickCar(p, (Car.CarClass)Plan.CarClass);
             }
             p.RaceId = Plan.RaceId;
             p.Phase = Phase.Garage;
+            p.GarageReady = Time.realtimeSinceStartup >= b.GarageReadyAt;
             p.FinishMs = -1;
         }
 

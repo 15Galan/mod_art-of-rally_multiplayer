@@ -33,6 +33,7 @@ namespace ArtOfRallyMultijugador
         Setup = 9,
         Cancel = 10,
         Conditions = 11,
+        Load = 12,
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
