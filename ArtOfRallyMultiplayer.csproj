@@ -5,7 +5,7 @@
     <AssemblyName>ArtOfRallyMultiplayer</AssemblyName>
     <RootNamespace>ArtOfRallyMultiplayer</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -26,6 +26,8 @@
     <BepInExDir>$(GameDir)/BepInEx</BepInExDir>
     <!-- El código descompilado del juego (ver CONTRIBUTING.md) no forma parte del mod. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);decompiled/**</DefaultItemExcludes>
+    <!-- El lector de Git del SDK (SourceLink) no admite repositorios SHA-256; el mod no lo necesita. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
   <ItemGroup>

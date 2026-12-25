@@ -13,7 +13,7 @@ namespace ArtOfRallyMultiplayer
     {
         public const string Guid = "es.srgalan.artofrally.multiplayer";
         public const string Name = "Multiplayer";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         /// <summary>Versión del protocolo de red. Todos los jugadores deben tener la misma.</summary>
         public const int ProtocolVersion = 6;
