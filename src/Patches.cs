@@ -207,6 +207,29 @@ namespace ArtOfRallyMultijugador
         }
     }
 
+    /// <summary>
+    /// Al terminar, el juego reproduce tu carrera de fondo con sus cámaras: en multijugador tu
+    /// coche aparecería otra vez en el tramo junto a los demás y sus cámaras quitarían el sitio a
+    /// las del espectador. Se queda donde terminaste; el resto (estado y controles de menú) igual.
+    /// </summary>
+    [HarmonyPatch(typeof(ReplayManager), nameof(ReplayManager.StartReplay))]
+    internal static class NoReplayPatch
+    {
+        static bool Prefix(bool isResuming)
+        {
+            if (isResuming || Mp.I == null || !Mp.I.InMpStage) return true;
+            try
+            {
+                GameEntryPoint.EventManager.status = EventStatusEnums.EventStatus.REPLAY;
+                GameEntryPoint.EventManager.hudManager.HideReplayHud();
+                ControlSchemeManager.EnableUIMap(enabled: true);
+                Plugin.Log.LogInfo("Carrera multijugador: sin repetición de fondo.");
+                return false;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Repetición: " + e); return true; }
+        }
+    }
+
     /// <summary>En multijugador la pausa no detiene la carrera: ver Mp.SetMpPaused.</summary>
     [HarmonyPatch(typeof(EventManager), nameof(EventManager.ToggleStagePaused))]
     internal static class MpPausePatch
