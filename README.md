@@ -23,7 +23,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas) | `src/Ui/` |
 | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
 | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
-| Garaje: coche y librea, coches de todos en 3D, «listo» y salida simultánea | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs` |
+| Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, espera de «listos», salida sincronizada, clasificación, parrilla | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
@@ -68,7 +68,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/kit-interfaz` | unida | Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando. |
 | `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
 | `feat/pantalla-condiciones` | unida | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
-| `feat/pantalla-garaje` | en prueba | Cada piloto elige coche y librea y marca «listo». |
+| `feat/pantalla-garaje` | en prueba | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
 | `feat/parrilla-salida` | pendiente | Previa propia: cámara abierta sobre la parrilla, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
 | `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
