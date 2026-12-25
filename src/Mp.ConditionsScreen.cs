@@ -21,6 +21,7 @@ namespace ArtOfRallyMultijugador
         readonly List<int> condAreaVals = new List<int>(), condStageVals = new List<int>(),
             condWeatherVals = new List<int>(), condClassVals = new List<int>();
         bool condDirty;
+        string condNavKey;
 
         internal bool ConditionsScreenOpen => condScreen && condScreen.IsTop;
 
@@ -57,8 +58,7 @@ namespace ArtOfRallyMultijugador
             condCardText.alignment = TextAnchor.UpperLeft;
             condCardText.horizontalOverflow = HorizontalWrapMode.Wrap;
 
-            KitScreen.LinkVertical(new Selectable[] { condArea, condStage, condWay, condWeather, condClass, condCollisions, condGo, condBack });
-            s.Pushed = () => condDirty = true;
+            s.Pushed = () => { condDirty = true; condNavKey = null; };
             ConditionsChanged += () => condDirty = true;
             condScreen = s;
         }
@@ -127,6 +127,13 @@ namespace ArtOfRallyMultijugador
             else condInfo.text = GuestHostChoosing ? Trim(NameOf(Owner), 24) + " está eligiendo las condiciones…"
                 : Plan != null ? "Condiciones elegidas. ¡Elige coche!" : "Condiciones de la última carrera.";
             condGo.gameObject.SetActive(host);
+            // La navegación salta lo que no se ve (p. ej. «elegir coche» para los invitados).
+            string navKey = host + "|" + condGo.IsInteractable();
+            if (navKey != condNavKey)
+            {
+                condNavKey = navKey;
+                KitScreen.LinkVertical(new Selectable[] { condArea, condStage, condWay, condWeather, condClass, condCollisions, condGo, condBack });
+            }
             if (!condDirty) return;
             condDirty = false;
 
