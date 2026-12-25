@@ -111,7 +111,6 @@ namespace ArtOfRallyMultijugador
                 if (InMainMenuScene)
                 {
                     if (!ModScreenOpen) DrawMenuBadges();
-                    if (GarageScreenOpen) DrawGarageTags();
                 }
                 else if (RaceActive && Plan != null && ExistingEventManager() is StageSceneManager)
                 {

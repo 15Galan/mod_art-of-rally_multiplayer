@@ -16,7 +16,6 @@ namespace ArtOfRallyMultijugador
             public GameObject Go;
             public Material Mat;
             public string Key;
-            public ulong Id;
         }
 
         readonly Dictionary<ulong, ShowCar> lineup = new Dictionary<ulong, ShowCar>();
@@ -164,7 +163,6 @@ namespace ArtOfRallyMultijugador
                     catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: no se pudo mostrar el coche de " + p.Name + ": " + e.Message); car = null; }
                     if (car == null) { lineup.Remove(m.m_SteamID); continue; }
                     car.Key = key;
-                    car.Id = m.m_SteamID;
                     lineup[m.m_SteamID] = car;
                 }
 
@@ -269,23 +267,6 @@ namespace ArtOfRallyMultijugador
             lineup.Clear();
             lineupFrameKey = null;
             lineupFrameAt = -1f;
-        }
-
-        /// <summary>Nombre corto encima de cada coche, para saber de quién es.</summary>
-        void DrawGarageTags()
-        {
-            var cam = Camera.main;
-            if (!cam || Event.current.type != EventType.Repaint) return;
-            foreach (var c in lineup.Values)
-            {
-                if (c == null || !c.Go || !WorldBounds(c.Go, out Bounds b)) continue;
-                Vector3 sp = cam.WorldToScreenPoint(new Vector3(b.center.x, b.max.y, b.center.z));
-                if (sp.z <= 0f) continue;
-                var content = new GUIContent(Trim(NameOf(new Steamworks.CSteamID(c.Id)), 16));
-                var size = S.Tag.CalcSize(content);
-                float x = sp.x / Scale, y = (Screen.height - sp.y) / Scale;
-                GUI.Label(new Rect(x - size.x / 2f, y - size.y - 8f, size.x, size.y), content, S.Tag);
-            }
         }
     }
 }
