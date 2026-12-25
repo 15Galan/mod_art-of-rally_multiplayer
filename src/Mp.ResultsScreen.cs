@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ArtOfRallyMultijugador.Ui;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ArtOfRallyMultijugador
@@ -16,6 +17,8 @@ namespace ArtOfRallyMultijugador
         Text resultsHeading, resultsSub, resultsNote;
         readonly List<KitRow> resultsRows = new List<KitRow>();
         KitButton resultsAgain, resultsBack;
+        KitSelector specFollow, specCamera;
+        string specOptionsKey;
         bool againAfterMenu;        // (anfitrión) al llegar al menú, a las condiciones
         float nextResultsRefresh;
         string resultsNavKey;
@@ -60,6 +63,8 @@ namespace ArtOfRallyMultijugador
             }
             KitScreen.Space(col, 24f);
             resultsNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
+            specFollow = KitSelector.Create(col, "siguiendo", null, 0, i => { if (i < SpecIds.Count) SpecTarget = SpecIds[i]; });
+            specCamera = KitSelector.Create(col, "cámara", new[] { "automática", "helicóptero" }, 0, i => SetSpecHeliOnly(i == 1));
             resultsAgain = KitButton.Create(col, "otra carrera", HostAgain);
             resultsBack = KitButton.Create(col, "volver a la sala", LeaveToRoom);
             resultsScreen = s;
@@ -146,14 +151,44 @@ namespace ArtOfRallyMultijugador
                 : closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s."
                 : "Esperando a los demás…";
 
+            RefreshSpecSelectors();
             resultsAgain.gameObject.SetActive(IsHost);
             resultsAgain.SetEnabled(RaceOver);
             resultsBack.SetEnabled(!IsHost || RaceOver);
-            var items = new List<Selectable> { resultsAgain, resultsBack };
-            string key = IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
+            var items = new List<Selectable>();
+            if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
+            items.Add(resultsAgain);
+            items.Add(resultsBack);
+            string key = Spectating + "|" + IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
             if (key == resultsNavKey) return;
             resultsNavKey = key;
             KitScreen.LinkVertical(items);
+        }
+
+        /// <summary>«siguiendo» y «cámara»: solo mientras se mira a alguien que sigue en el tramo.</summary>
+        void RefreshSpecSelectors()
+        {
+            bool show = Spectating;
+            if (!show && (specFollow.gameObject.activeSelf || specCamera.gameObject.activeSelf))
+            {
+                // Si estaba elegido un selector que desaparece, el foco pasa al primer botón.
+                var es = EventSystem.current;
+                var sel = es ? es.currentSelectedGameObject : null;
+                if (sel == specFollow.gameObject || sel == specCamera.gameObject)
+                    es.SetSelectedGameObject((IsHost ? resultsAgain : resultsBack).gameObject);
+            }
+            specFollow.gameObject.SetActive(show);
+            specCamera.gameObject.SetActive(show);
+            if (!show) return;
+            var names = new List<string>();
+            foreach (var id in SpecIds) names.Add(NameOf(id));
+            string key = string.Join("|", names) + "#" + SpecTarget.m_SteamID;
+            if (key != specOptionsKey)
+            {
+                specOptionsKey = key;
+                specFollow.SetOptions(names, SpecIds.IndexOf(SpecTarget));
+            }
+            specCamera.SetIndex(SpecHeliOnly ? 1 : 0);
         }
     }
 }
