@@ -24,7 +24,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
 | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
 | Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
-| Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) | `src/Mp.GridScreen.cs` |
+| Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) (la cámara enfoca al primero de la parrilla) | `src/Mp.GridScreen.cs`, `src/Mp.GridCamera.cs` |
 | Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala» | `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs` |
 | Menú de pausa: no detiene la carrera; «abandonar y espectar» y «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
 | Modo espectador: cámaras de la repetición (automática o helicóptero) siguiendo a quien sigue en el tramo | `src/Mp.Spectator.cs` |
@@ -77,6 +77,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pausa-multijugador` | unida | La pausa no detiene la carrera; sin reiniciar ni modo foto; «abandonar y salir» a la sala. |
 | `feat/pantalla-resultados` | unida | Cierre 60 s después del primero en meta; clasificación en directo, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | unida | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
+| `feat/camara-parrilla` | unida | En la parrilla, la cámara enfoca al primero de la parrilla en lugar de a tu coche. |
 | `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
 
 #### Ideas para más adelante
