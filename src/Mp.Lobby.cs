@@ -110,7 +110,7 @@ namespace ArtOfRallyMultijugador
         // ------------------------------------------------------------ sala
 
         KitScreen roomScreen;
-        Text roomHost, roomPlayersHeader, roomFriendsHeader, roomStatus;
+        Text roomPlayersHeader, roomFriendsHeader, roomStatus;
         KitList roomPlayers, roomFriends;
         KitButton roomStart, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
@@ -128,8 +128,6 @@ namespace ArtOfRallyMultijugador
             var col = s.Column;
             const float leftW = 700f;
 
-            roomHost = Line(col, Kit.TextKind.Header, "", leftW, 40f);
-            KitScreen.Space(col, 20f);
             roomPlayersHeader = Line(col, Kit.TextKind.Header, "", leftW, 40f);
             roomPlayers = KitList.Create(col, "Pilotos", leftW, MaxPlayers);
             KitScreen.Space(col, 10f);
@@ -173,7 +171,8 @@ namespace ArtOfRallyMultijugador
             var owner = Owner;
             var me = Me;
 
-            roomHost.text = host ? "tu sala" : "sala de " + Trim(NameOf(owner), 24);
+            // El anfitrión sabe que es la suya; los invitados ven de quién es en el título.
+            roomScreen.Title.text = host ? "sala" : "sala de " + Trim(NameOf(owner), 24);
             roomPlayersHeader.text = "pilotos   " + members.Count + "/" + MaxPlayers;
 
             // Pilotos
@@ -211,11 +210,13 @@ namespace ArtOfRallyMultijugador
             {
                 var f = Friends[i];
                 var row = roomFriends.Rows[i];
-                row.SetWidths(0f, 300f, 210f, 120f, 0f);
+                row.SetWidths(0f, 280f, 200f, 150f, 0f);
                 bool here = inRoom.Contains(f.Id.m_SteamID);
                 bool invited = Invited.Contains(f.Id.m_SteamID);
                 string where = f.PlayingThisGame ? "en art of rally" : f.InOtherGame ? "en otro juego" : "en línea";
-                string action = here ? "en la sala" : invited ? "reenviar" : full ? "sala llena" : "invitar";
+                // Con la sala llena no se puede invitar: la acción queda vacía (un «sala llena» parecería
+                // que es la sala del amigo la que está llena).
+                string action = here ? "en la sala" : full ? null : invited ? "reenviar" : "invitar";
                 row.Set(null, f.Name, where, action);
                 row.interactable = !here && !full;
                 var id = f.Id;
