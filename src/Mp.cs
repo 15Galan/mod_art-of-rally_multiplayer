@@ -29,6 +29,7 @@ namespace ArtOfRallyMultijugador
         int setupRaceId;
         int racedRaceId;
         bool pendingApply;                  // (invitado) aplicar Plan en cuanto sea posible
+        bool guestShowConditions;           // (invitado) abrir la pantalla de condiciones en cuanto se pueda
         internal bool GoReceived;
         internal float GoAt;
         bool goSent;
@@ -131,6 +132,7 @@ namespace ArtOfRallyMultijugador
             HostSettingUp = false;
             GuestHostChoosing = false;
             pendingApply = false;
+            guestShowConditions = false;
         }
 
         // ------------------------------------------------------ coche local
@@ -148,7 +150,7 @@ namespace ArtOfRallyMultijugador
 
         // ------------------------------------------------------ anfitrión
 
-        /// <summary>El anfitrión pulsa "empezar carrera": abre el menú normal de contrarreloj.</summary>
+        /// <summary>El anfitrión pulsa "empezar carrera": abre la pantalla de condiciones.</summary>
         internal void HostBeginSetup()
         {
             if (!IsHost) return;
@@ -158,8 +160,11 @@ namespace ArtOfRallyMultijugador
             HostSettingUp = true;
             LocalPhase = Phase.Setup;
             Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+            var c = Conditions.Clone();
+            NormalizeConditions(c);
+            SetConditions(c);
             SendStateNow();
-            OpenTimeAttackFromMenu();
+            ShowConditionsScreen();
         }
 
         /// <summary>Construye el plan con la selección actual del menú de contrarreloj.</summary>
@@ -173,15 +178,7 @@ namespace ArtOfRallyMultijugador
                 return null;
             }
             var st = rd.StageList[0];
-            var grid = new List<ulong>();
-            foreach (var m in Members()) grid.Add(m.m_SteamID);
-            // Orden de parrilla aleatorio
-            for (int i = grid.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (grid[i], grid[j]) = (grid[j], grid[i]);
-            }
-            return new RacePlan
+            var p = new RacePlan
             {
                 RaceId = setupRaceId != 0 ? setupRaceId : UnityEngine.Random.Range(1, int.MaxValue),
                 Area = (int)rd.CurrentArea,
@@ -191,8 +188,24 @@ namespace ArtOfRallyMultijugador
                 Weather = (int)st.Weather,
                 CarClass = (int)GameModeManager.GetSeasonDataCurrentGameMode().CarClass,
                 Collisions = Collisions,
-                Grid = grid,
+                Grid = ShuffledGrid(),
             };
+            // Lo que salió del sorteo de condiciones sigue siendo secreto.
+            if (Plan != null && Plan.RaceId == p.RaceId) p.Secret = Plan.Secret;
+            return p;
+        }
+
+        /// <summary>Pilotos de la sala en orden de parrilla aleatorio.</summary>
+        List<ulong> ShuffledGrid()
+        {
+            var grid = new List<ulong>();
+            foreach (var m in Members()) grid.Add(m.m_SteamID);
+            for (int i = grid.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (grid[i], grid[j]) = (grid[j], grid[i]);
+            }
+            return grid;
         }
 
         /// <summary>El anfitrión ha confirmado tramo/clima/categoría en el menú de contrarreloj.</summary>
@@ -211,6 +224,8 @@ namespace ArtOfRallyMultijugador
             if (p == null) return;
             // Conserva el orden de parrilla si ya se había sorteado
             if (Plan != null && Plan.RaceId == p.RaceId && Plan.Grid.Count == p.Grid.Count) p.Grid = Plan.Grid;
+            // El plan ya enviado desde la pantalla de condiciones: no hace falta repetirlo.
+            if (p.SameRace(Plan)) { LocalPhase = Phase.Garage; SendStateNow(); return; }
             Plan = p;
             LocalPhase = Phase.Garage;
             Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
@@ -254,6 +269,7 @@ namespace ArtOfRallyMultijugador
         void OnHostSetup(int raceId)
         {
             GuestHostChoosing = true;
+            guestShowConditions = true;
             ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
         }
 
@@ -275,6 +291,7 @@ namespace ArtOfRallyMultijugador
 
         void OnCancel(int raceId)
         {
+            guestShowConditions = false;
             if (Plan != null && Plan.RaceId == raceId && !RaceActive)
             {
                 Plan = null;

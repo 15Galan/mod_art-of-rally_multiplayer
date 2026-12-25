@@ -18,11 +18,12 @@ namespace ArtOfRallyMultijugador.Ui
         const string InfoPath = "Time Attack/LeaderboardsOfflineText";
         const string BodyPath = "Choose Car/Specs/History";
         const string ButtonPath = "Race/VerticalLayoutGroup/Career (Button)";
+        const string StageCardPath = "Time Attack/HorizontalLayout/StageInfo";
         const string HeaderPath = "ExitGame/PanelConfirmation/Header1";
 
         static PanelManager panels;
         static Transform holder;     // contenedor inactivo donde se preparan los clones
-        static GameObject title, selector, row, info, body, button, header;
+        static GameObject title, selector, row, info, body, button, header, stageCard;
 
         internal static PanelManager Panels => panels;
         internal static bool Ready => panels && title && selector && row && button;
@@ -41,6 +42,7 @@ namespace ArtOfRallyMultijugador.Ui
             body = Find(root, BodyPath);
             button = Find(root, ButtonPath);
             header = Find(root, HeaderPath);
+            stageCard = Find(root, StageCardPath);
             if (!holder)
             {
                 var go = new GameObject("MP kit holder");
@@ -70,26 +72,26 @@ namespace ArtOfRallyMultijugador.Ui
         /// Clona una plantilla dentro de parent. Se instancia en un contenedor inactivo para que no
         /// se ejecute ningún Awake del juego, se limpia y después se mueve a su sitio.
         /// </summary>
-        internal static GameObject Clone(GameObject template, Transform parent, string name)
+        internal static GameObject Clone(GameObject template, Transform parent, string name, params Type[] keep)
         {
             if (!template) throw new InvalidOperationException("Plantilla de interfaz no disponible: " + name);
             var go = UnityEngine.Object.Instantiate(template, holder, false);
             go.name = name;
             go.SetActive(true);
-            Strip(go);
+            Strip(go, keep);
             go.transform.SetParent(parent, false);
             return go;
         }
 
-        /// <summary>Quita los scripts del juego excepto los de estilo (modo oscuro / escala).</summary>
-        static void Strip(GameObject go)
+        /// <summary>Quita los scripts del juego excepto los de estilo (modo oscuro / escala) y los indicados en keep.</summary>
+        static void Strip(GameObject go, Type[] keep)
         {
             for (int pass = 0; pass < 3; pass++)
             {
                 bool any = false;
                 foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
                 {
-                    if (mb == null || Keep(mb)) continue;
+                    if (mb == null || Keep(mb) || Array.IndexOf(keep, mb.GetType()) >= 0) continue;
                     UnityEngine.Object.DestroyImmediate(mb);
                     any = true;
                 }
@@ -110,6 +112,7 @@ namespace ArtOfRallyMultijugador.Ui
         internal static GameObject SelectorTemplate => selector;
         internal static GameObject RowTemplate => row;
         internal static GameObject ButtonTemplate => button;
+        internal static GameObject StageCardTemplate => stageCard;
 
         /// <summary>Tipos de texto disponibles, cada uno clonado de un texto real del juego.</summary>
         internal enum TextKind { Title, Header, Body, Info }
