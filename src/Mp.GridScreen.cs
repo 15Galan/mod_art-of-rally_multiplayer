@@ -1,0 +1,189 @@
+using System.Collections;
+using System.Collections.Generic;
+using ArtOfRallyMultijugador.Ui;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>
+    /// Parrilla: sustituye a la introducción y a la pantalla previa del tramo. Muestra el tramo y
+    /// los pilotos en orden de salida mientras cargan; la salida es automática cuando han llegado
+    /// todos (tras unos segundos para ver la parrilla) o, como mucho, a los 30 segundos.
+    /// </summary>
+    public sealed partial class Mp
+    {
+        const float GridPreview = 5f;   // segundos mínimos viendo la parrilla
+        const float GridTimeout = 30f;  // como mucho, se sale sin los que no hayan cargado
+
+        KitScreen gridScreen;
+        Text gridHeading, gridSub, gridNote;
+        readonly List<KitRow> gridRows = new List<KitRow>();
+        KitButton gridSettings;
+        float gridShownAt = -1f;        // cuándo se abrió la parrilla (-1 = aún no)
+        bool gridStarted;               // ya se ha lanzado la salida del juego
+        float nextGridRefresh;
+
+        internal bool GridScreenOpen => gridScreen && gridScreen.IsTop;
+
+        /// <summary>En lugar de la introducción del juego: la parrilla, en cuanto el coche esté colocado.</summary>
+        internal void OnStageIntro(StageIntroCinematic intro)
+        {
+            gridShownAt = -1f;
+            gridStarted = false;
+            StartCoroutine(ShowGridWhenPlaced(intro));
+        }
+
+        IEnumerator ShowGridWhenPlaced(StageIntroCinematic intro)
+        {
+            if (intro.Letterbox) intro.Letterbox.alpha = 0f;
+            intro.enabled = false;
+            // El juego coloca el coche en el primer fotograma de la introducción.
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (!InMpStage) yield break;
+            try { ShowGridScreen(); }
+            catch (System.Exception e) { Plugin.Log.LogError("Parrilla: " + e); }
+        }
+
+        void ShowGridScreen()
+        {
+            var pm = UIManager.Instance.PanelManager;
+            if (!Kit.Init(pm)) return;
+            if (!gridScreen) BuildGridScreen(pm);
+            gridScreen.Panel.IsBasePanel = true; // «atrás» no la cierra
+            gridScreen.Panel.FirstSelected = gridSettings.gameObject;
+            pm.AddPanelClearHistory(gridScreen.Panel);
+            pm.SetBackButtonActive(true);  // para volver de los ajustes
+            gridShownAt = Time.realtimeSinceStartup;
+            nextGridRefresh = 0f;
+            Plugin.Log.LogInfo("Parrilla abierta.");
+        }
+
+        void BuildGridScreen(PanelManager pm)
+        {
+            var intro = pm.transform.Find("Stage/Intro");
+            var s = KitScreen.Create("Multijugador Parrilla", "parrilla", intro ? intro : pm.transform);
+            var col = s.Column;
+            gridHeading = Line(col, Kit.TextKind.Body, "", 1000f, 44f);
+            gridSub = Line(col, Kit.TextKind.Info, "", 1000f, 36f);
+            KitScreen.Space(col, 24f);
+            gridRows.Clear();
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                var row = KitRow.Create(col, false);
+                row.SetWidths(60f, 360f, 300f, 200f, 0f);
+                gridRows.Add(row);
+            }
+            KitScreen.Space(col, 24f);
+            gridNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
+            gridSettings = KitButton.Create(col, "ajustes", OpenStageSettings);
+            gridScreen = s;
+        }
+
+        /// <summary>Los ajustes del juego (los mismos que en su pantalla previa); «atrás» vuelve aquí.</summary>
+        void OpenStageSettings()
+        {
+            try { GameEntryPoint.EventManager.preStageScreen.SettingsButton.onClick.Invoke(); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Ajustes: " + e.Message); }
+        }
+
+        void TickGrid(float now)
+        {
+            if (!InMpStage || gridShownAt < 0f || gridStarted) return;
+            if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
+            if (!gridScreen || !gridScreen.InStack || now < nextGridRefresh) return;
+            nextGridRefresh = now + 0.25f;
+            RefreshGridScreen();
+        }
+
+        void RefreshGridScreen()
+        {
+            var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
+            gridHeading.text = AreaManager.GetAreaStringLocalized((AreaManager.Areas)Plan.Area) + " | " + Plan.StageName.ToLower();
+            var sub = new List<string>();
+            if (stage != null)
+            {
+                try { sub.Add(stage.GetRoadSurfacesString().ToLower()); } catch { }
+                try { sub.Add(stage.GetFormattedStageDistance().ToLower()); } catch { }
+            }
+            sub.Add(Location.GetWeatherString((ConditionTypes.Weather)Plan.Weather).ToLower());
+            if (!Plan.Collisions) sub.Add("sin colisiones");
+            gridSub.text = string.Join("  ·  ", sub);
+
+            // Pilotos en orden de salida.
+            int arrived = 0, total = 0;
+            for (int i = 0; i < gridRows.Count; i++)
+            {
+                var row = gridRows[i];
+                if (i >= Plan.Grid.Count) { row.gameObject.SetActive(false); continue; }
+                var id = new Steamworks.CSteamID(Plan.Grid[i]);
+                bool here = id == Me || Peers.ContainsKey(id.m_SteamID);
+                row.gameObject.SetActive(here);
+                if (!here) continue;
+                var phase = PhaseOf(id);
+                string car = id == Me ? GameModeManager.GetSeasonDataCurrentGameMode()?.SelectedCar?.name?.ToLower()
+                    : CarNameOf(Peers[id.m_SteamID].CarPrefab);
+                total++;
+                if (phase >= Phase.PreStage) arrived++;
+                row.Highlight = id == Me;
+                row.Set((i + 1).ToString(), NameOf(id), car ?? "", GridStateText(phase));
+            }
+
+            float left = Mathf.Max(0f, gridShownAt + GridTimeout - Time.realtimeSinceStartup);
+            gridNote.text = arrived < total
+                ? "Esperando a que carguen todos (" + arrived + "/" + total + ")…" + (IsHost ? "  La salida será en " + Mathf.CeilToInt(left) + " s como mucho." : "")
+                : "¡Todos en la parrilla! La salida es en unos segundos.";
+        }
+
+        static string GridStateText(Phase p)
+        {
+            switch (p)
+            {
+                case Phase.Menu:
+                case Phase.Setup:
+                case Phase.Garage:
+                case Phase.Loading: return "cargando";
+                case Phase.PreStage:
+                case Phase.Ready: return "en la parrilla";
+                case Phase.Racing: return "en carrera";
+                case Phase.Finished: return "en meta";
+                case Phase.Dnf: return "abandona";
+            }
+            return "";
+        }
+
+        /// <summary>
+        /// Anfitrión: salida cuando todos están en la parrilla (y se ha visto unos segundos) o al
+        /// agotarse el tiempo de espera.
+        /// </summary>
+        bool HostGridDue(float now)
+        {
+            if (gridShownAt < 0f) return false;
+            if (now >= gridShownAt + GridTimeout) return true;
+            if (now < gridShownAt + GridPreview) return false;
+            foreach (var id in Participants())
+                if (IsComing(id) && PhaseOf(id) < Phase.PreStage) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Con la orden de salida: termina la «introducción», entra en la espera de salida del juego
+        /// (cámara detrás del coche y su cuenta atrás, sincronizada por SyncedStartPatch).
+        /// </summary>
+        void StartFromGrid()
+        {
+            gridStarted = true;
+            try
+            {
+                var em = GameEntryPoint.EventManager;
+                em.cameraManager.stageCamera.SetToWantedPositionImmediate();
+                em.EndIntroCinematic();
+                // El juego empieza a grabar la repetición en su pantalla previa, que aquí no se ve.
+                GhostManager.Instance.InitializeRecording();
+                if (gridScreen) gridScreen.Panel.IsBasePanel = false;
+                em.preStageScreen.StartStageIgnoreRepairs();
+            }
+            catch (System.Exception e) { Plugin.Log.LogError("Salida desde la parrilla: " + e); }
+        }
+    }
+}

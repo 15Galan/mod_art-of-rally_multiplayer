@@ -92,6 +92,9 @@ namespace ArtOfRallyMultijugador
             try { TickStage(now); }
             catch (Exception e) { LogOnce("Tramo: " + e); }
 
+            try { TickGrid(now); }
+            catch (Exception e) { LogOnce("Parrilla: " + e); }
+
             try { TickBots(now); }
             catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
         }
@@ -117,6 +120,7 @@ namespace ArtOfRallyMultijugador
             GoReceived = false;
             goSent = false;
             goSentTo.Clear();
+            gridShownAt = -1f;
             Track.Clear();
             ResetMenuRefs();
             if (Plan != null && !IsHost) pendingApply = true; // llegó un plan nuevo durante la carrera
@@ -452,32 +456,18 @@ namespace ArtOfRallyMultijugador
             return p.RaceId == Plan?.RaceId && p.Phase >= Phase.Garage;
         }
 
-        internal void CountReady(out int ready, out int total)
-        {
-            ready = total = 0;
-            foreach (var id in Participants())
-            {
-                if (!IsComing(id)) continue;
-                total++;
-                if (PhaseOf(id) >= Phase.Ready) ready++;
-            }
-        }
-
         void HostCheckGo(float now)
         {
-            if (LocalPhase < Phase.Ready) return;
             if (!goSent)
             {
-                CountReady(out int ready, out int total);
-                if (ready < total) return;
-                ForceGo();
+                if (HostGridDue(now)) ForceGo();
                 return;
             }
-            // Pilotos que llegan tarde: salen en cuanto están listos.
+            // Pilotos que llegan tarde: salen en cuanto llegan a la parrilla.
             foreach (var p in Peers.Values)
             {
                 if (goSentTo.Contains(p.Id.m_SteamID)) continue;
-                if (p.RaceId == Plan.RaceId && p.Phase >= Phase.Ready)
+                if (p.RaceId == Plan.RaceId && p.Phase >= Phase.PreStage)
                 {
                     goSentTo.Add(p.Id.m_SteamID);
                     Send(p.Id, Packet.Build(Msg.Go, w => { w.Write(Plan.RaceId); w.Write(0f); }), true);
@@ -485,14 +475,14 @@ namespace ArtOfRallyMultijugador
             }
         }
 
-        /// <summary>El anfitrión da la salida (automática cuando todos están listos, o forzada).</summary>
-        internal void ForceGo()
+        /// <summary>El anfitrión da la salida a los que están en la parrilla.</summary>
+        void ForceGo()
         {
             if (!IsHost || Plan == null || goSent) return;
             goSent = true;
             foreach (var p in Peers.Values)
             {
-                if (p.RaceId != Plan.RaceId || p.Phase < Phase.Ready) continue;
+                if (p.RaceId != Plan.RaceId || p.Phase < Phase.PreStage) continue;
                 goSentTo.Add(p.Id.m_SteamID);
                 Send(p.Id, Packet.Build(Msg.Go, w => { w.Write(Plan.RaceId); w.Write(GoDelay); }), true);
             }

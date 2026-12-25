@@ -134,4 +134,17 @@ namespace ArtOfRallyMultijugador
             return false;
         }
     }
+
+    /// <summary>En multijugador, la parrilla del mod sustituye a la introducción del tramo.</summary>
+    [HarmonyPatch(typeof(StageIntroCinematic), nameof(StageIntroCinematic.BeginCinematic))]
+    internal static class GridIntroPatch
+    {
+        static bool Prefix(StageIntroCinematic __instance)
+        {
+            var mp = Mp.I;
+            if (mp == null || !mp.InMpStage) return true;
+            mp.OnStageIntro(__instance);
+            return false;
+        }
+    }
 }

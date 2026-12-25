@@ -22,8 +22,8 @@ namespace ArtOfRallyMultijugador
                 // Aviso "X te invita a su sala" con botones unirse / ignorar
                 return PendingInviteLobby != CSteamID.Nil && !InRoom;
             }
-            // Botón "dar la salida ya" del anfitrión en la espera de salida
-            return RaceActive && InRoom && IsHost && WaitingForStart && !GoReceived;
+            // Botones de la parrilla
+            return gridScreen && gridScreen.IsTop;
         }
 
         void LateUpdate()

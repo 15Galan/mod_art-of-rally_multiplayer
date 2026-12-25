@@ -216,7 +216,7 @@ namespace ArtOfRallyMultijugador
         /// </summary>
         void DrawRaceHud()
         {
-            if (!InRoom) return;
+            if (!InRoom || gridScreen && gridScreen.InStack) return;
             var em = ExistingEventManager();
             // Los nombres sobre los coches solo con la carrera en marcha: antes de la salida, en la
             // pausa o en los resultados se solaparían con los menús del juego.
@@ -239,21 +239,14 @@ namespace ArtOfRallyMultijugador
             }
             UpdateHudBackground();
 
-            bool waiting = WaitingForStart && !GoReceived;
-            bool beforeStart = WaitingForStart; // incluye «¡preparados!»
-            string header = null;
-            if (waiting)
-            {
-                CountReady(out int ready, out int total);
-                header = "esperando a los pilotos  " + ready + "/" + total;
-            }
-            else if (beforeStart) header = "¡preparados!";
+            // La espera de los pilotos se ve en la parrilla; aquí solo la cuenta atrás de salida.
+            bool beforeStart = WaitingForStart;
+            string header = beforeStart ? "¡preparados!" : null;
             if (header != null && !Plan.Collisions) header += "  ·  sin colisiones";
-            bool button = waiting && IsHost;
 
-            const float rowH = 24f, width = 290f, buttonH = 34f;
+            const float rowH = 24f, width = 290f;
             var pad = hudBox.padding;
-            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH + (button ? buttonH + 8f : 0f);
+            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH;
             var box = new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h);
             GUI.Box(box, GUIContent.none, hudBox);
 
@@ -287,8 +280,6 @@ namespace ArtOfRallyMultijugador
                 y += rowH;
                 pos++;
             }
-
-            if (button && GUI.Button(new Rect(x, y + 8f, w, buttonH), "dar la salida ya", S.ButtonAccent)) ForceGo();
         }
 
         void DrawNameTags(EventManager em)

@@ -25,10 +25,11 @@ namespace ArtOfRallyMultijugador.Ui
         /// <summary>Ancho de la columna principal; la parte derecha queda libre para la escena 3D.</summary>
         internal const float ColumnWidth = 1200f;
 
-        internal static KitScreen Create(string name, string title)
+        /// <param name="parent">Dónde colgarla; por defecto, junto a los paneles del menú principal.</param>
+        internal static KitScreen Create(string name, string title, Transform parent = null)
         {
             var pm = Kit.Panels;
-            var parent = pm.TimeAttackPanel ? pm.TimeAttackPanel.transform.parent : pm.MainPanel.transform.parent;
+            if (!parent) parent = pm.TimeAttackPanel ? pm.TimeAttackPanel.transform.parent : pm.MainPanel.transform.parent;
             var go = new GameObject(name, typeof(RectTransform));
             go.SetActive(false);
             var rt = (RectTransform)go.transform;
