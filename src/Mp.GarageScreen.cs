@@ -123,7 +123,7 @@ namespace ArtOfRallyMultijugador
             SendStateNow();
         }
 
-        /// <summary>Pilotos en columnas a lo ancho de la parte baja: nombre y, debajo, coche y estado.</summary>
+        /// <summary>Los demás pilotos en columnas a lo ancho de la parte baja: nombre y, debajo, coche y estado.</summary>
         void BuildGarageColumns(Transform screen)
         {
             var strip = new GameObject("Pilotos garaje", typeof(RectTransform));
@@ -149,7 +149,7 @@ namespace ArtOfRallyMultijugador
                 v.childForceExpandWidth = true;
                 v.childForceExpandHeight = false;
                 v.childAlignment = TextAnchor.UpperLeft;
-                garageNames[i] = ColumnText(col.transform, Kit.TextKind.Header, 40f);
+                garageNames[i] = ColumnText(col.transform, Kit.TextKind.Body, 36f);
                 garageDetails[i] = ColumnText(col.transform, Kit.TextKind.Info, 30f);
             }
         }
@@ -164,28 +164,21 @@ namespace ArtOfRallyMultijugador
             return t;
         }
 
-        void UpdateGarageColumns(Car myCar)
+        void UpdateGarageColumns()
         {
-            // En el orden en que se ven los coches, de izquierda a derecha.
-            var members = Members();
-            var order = new List<(float x, int i)>();
-            for (int i = 0; i < members.Count; i++)
-                order.Add((LineupScreenX(members[i].m_SteamID, 2f + i), i));
-            order.Sort((a, b) => a.x.CompareTo(b.x));
+            // Solo los demás (lo tuyo ya está en tus selectores), en el orden de la sala: la etiqueta
+            // encima de cada coche dice de quién es.
+            var others = Members();
+            others.RemoveAll(m => m == Me);
 
             for (int c = 0; c < garageNames.Length; c++)
             {
                 var name = garageNames[c];
                 var detail = garageDetails[c];
-                if (c >= order.Count) { name.text = detail.text = ""; continue; }
-                var m = members[order[c].i];
+                if (c >= others.Count) { name.text = detail.text = ""; continue; }
+                var m = others[c];
                 string carName, state;
-                if (m == Me)
-                {
-                    carName = myCar != null ? myCar.name.ToLower() : null;
-                    state = GarageReady ? "listo" : "eligiendo";
-                }
-                else if (Peers.TryGetValue(m.m_SteamID, out var p))
+                if (Peers.TryGetValue(m.m_SteamID, out var p))
                 {
                     bool inGarage = p.Phase == Phase.Garage && p.RaceId == Plan.RaceId;
                     carName = inGarage ? CarNameOf(p.CarPrefab) : null;
@@ -195,7 +188,6 @@ namespace ArtOfRallyMultijugador
 
                 float width = name.rectTransform.rect.width;
                 name.text = KitRow.Fit(name, NameOf(m), width);
-                name.color = m == Me ? Kit.Selected : Kit.Deselected;
                 detail.text = KitRow.Fit(detail, string.IsNullOrEmpty(carName) ? state : carName + "  ·  " + state, width);
             }
         }
@@ -246,7 +238,7 @@ namespace ArtOfRallyMultijugador
                 : GarageReady ? "Esperando a los demás: " + ready + "/" + total + " listos."
                 : "Elige coche y librea y marca «listo».";
 
-            UpdateGarageColumns(car);
+            UpdateGarageColumns();
 
             var items = new List<Selectable> { garageCar, garageLivery, garageReady, garageLaunch, garageBack };
             var key = new System.Text.StringBuilder();
