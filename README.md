@@ -1,12 +1,14 @@
-# art of rally – Multijugador
+# Mod de *art of rally* para añadir multijugador
 
 Plugin de BepInEx 5 que añade carreras **simultáneas** con amigos de Steam (hasta 6).
 La misma DLL sirve para Windows, Linux nativo y Proton.
 
-## Generar el paquete para repartir
+## Generar el paquete del mod para repartir
+
+La versión del mod se obtiene del fichero `ArtOfRallyMultijugador.csproj`.
 
 ```sh
-./crear-paquete.sh        # → dist/art_of_rally_Mod-Multiplayer-vX.Y.Z.zip (X.Y.Z: <Version> del .csproj)
+./crear-paquete.sh
 ```
 
 El ZIP lleva `Instalar.bat` (Windows), `instalar-linux.sh`, `LEEME.txt` y BepInEx 5.4.23.6
@@ -16,24 +18,24 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 
 ## Cómo funciona
 
-| Pieza | Archivo |
-|---|---|
-| Sala de Steam solo para amigos (máx. 6), salas de los amigos, invitaciones, expulsar, P2P | `src/Mp.Net.cs` |
-| Botón «multijugador» (clon del de contrarreloj) en el menú principal | `src/Mp.Menu.cs` |
-| Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas) | `src/Ui/` |
-| Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala | `src/Mp.Lobby.cs` |
-| Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
-| Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
-| Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) (la cámara enfoca al primero de la parrilla) | `src/Mp.GridScreen.cs`, `src/Mp.GridCamera.cs` |
-| Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala» | `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs` |
-| Menú de pausa: no detiene la carrera; «abandonar y espectar» y «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
-| Modo espectador: cámaras de la repetición (automática o helicóptero) siguiendo a quien sigue en el tramo | `src/Mp.Spectator.cs` |
-| Carrera en marcha vista desde la sala (al entrar tarde o volver antes): clasificación en directo; se entra en la siguiente | `src/Mp.LiveRace.cs` |
-| Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
-| Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera | `src/Mp.cs` |
-| Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
-| Progreso en el tramo con los waypoints del juego | `src/StageTrack.cs` |
-| Parches Harmony | `src/Patches.cs` |
+| Archivo                                                                                         | Pieza del mod                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/Mp.Net.cs`                                                                                 | Sala de Steam solo para amigos (máx. 6), salas de los amigos, invitaciones, expulsar, P2P                                                         |
+| `src/Mp.Menu.cs`                                                                                | Botón «multijugador» (clon del de contrarreloj) en el menú principal                                                                              |
+| `src/Ui/`                                                                                       | Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas)                                                   |
+| `src/Mp.Lobby.cs`                                                                               | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala                                                                            |
+| `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs`                       | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo                                                                                |
+| `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` | Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s                                        |
+| `src/Mp.GridScreen.cs`, `src/Mp.GridCamera.cs`                                                  | Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) (la cámara enfoca al primero de la parrilla) |
+| `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs`                                                  | Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala»              |
+| `src/Mp.Pause.cs`                                                                               | Menú de pausa: no detiene la carrera; «abandonar y espectar» y «abandonar y salir» en lugar de reiniciar, salir y modo foto                       |
+| `src/Mp.Spectator.cs`                                                                           | Modo espectador: cámaras de la repetición (automática o helicóptero) siguiendo a quien sigue en el tramo                                          |
+| `src/Mp.LiveRace.cs`                                                                            | Carrera en marcha vista desde la sala (al entrar tarde o volver antes): clasificación en directo; se entra en la siguiente                        |
+| `src/Mp.Gui.cs`                                                                                 | Avisos y HUD de carrera (IMGUI con la fuente del juego)                                                                                           |
+| `src/Mp.cs`                                                                                     | Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera                                              |
+| `src/RemoteCar.cs`, `src/Mp.Remote.cs`                                                          | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado                                                               |
+| `src/StageTrack.cs`                                                                             | Progreso en el tramo con los waypoints del juego                                                                                                  |
+| `src/Patches.cs`                                                                                | Parches Harmony                                                                                                                                   |
 
 Flujo: el anfitrión elige las condiciones y, al confirmarlas, se sortea lo aleatorio y se envía el
 plan (área, escena, sentido, clima, categoría, orden de parrilla); todos pasan al garaje, que
