@@ -497,6 +497,9 @@ namespace ArtOfRallyMultijugador
                 case Msg.RaceEnd:
                     if (fromHost) OnRaceEnd(r.ReadInt32(), r.ReadSingle(), from.Rtt);
                     break;
+                case Msg.RaceInfo:
+                    if (fromHost) OnRaceInfo(RacePlan.Read(r));
+                    break;
                 case Msg.Again:
                     if (fromHost) OnAgain(r.ReadInt32());
                     break;

@@ -99,6 +99,9 @@ namespace ArtOfRallyMultijugador
             try { TickPause(now); }
             catch (Exception e) { LogOnce("Pausa: " + e); }
 
+            try { TickLiveRace(now); }
+            catch (Exception e) { LogOnce("Carrera en marcha: " + e); }
+
             try { TickRaceEnd(now); }
             catch (Exception e) { LogOnce("Cierre: " + e); }
 

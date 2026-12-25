@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using Steamworks;
+using UnityEngine;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>
+    /// Carrera en marcha vista desde la sala: quien entra con una carrera empezada (o vuelve antes a
+    /// la sala) recibe del anfitrión su plan, sin entrar en ella, para ver la clasificación en
+    /// directo. Entra en la siguiente como uno más: la parrilla se hace con los que estén en la sala.
+    /// </summary>
+    public sealed partial class Mp
+    {
+        const float RaceInfoInterval = 2f;
+        /// <summary>Carrera en marcha en la que no estás (null si no hay).</summary>
+        internal RacePlan LiveRace;
+        float nextRaceInfo, lastRaceInfoAt;
+
+        void TickLiveRace(float now)
+        {
+            if (!InRoom) { LiveRace = null; return; }
+            if (IsHost)
+            {
+                if (!RaceActive || Plan == null || now < nextRaceInfo) return;
+                nextRaceInfo = now + RaceInfoInterval;
+                foreach (var p in Peers.Values)
+                {
+                    if (IsBot(p.Id)) continue;
+                    if (p.RaceId == Plan.RaceId || p.Phase > Phase.Setup) continue; // está en la carrera
+                    Send(p.Id, Packet.Build(Msg.RaceInfo, Plan.Write), true);
+                }
+                return;
+            }
+            if (LiveRace == null) return;
+            // Hay otra carrera en preparación, o el anfitrión ya no la está corriendo.
+            if (RaceActive || Plan != null || GuestHostChoosing || now - lastRaceInfoAt > RaceInfoInterval * 3f)
+            {
+                LiveRace = null;
+                Plugin.Log.LogInfo("Carrera en marcha: terminada.");
+            }
+        }
+
+        void OnRaceInfo(RacePlan p)
+        {
+            if (RaceActive || Plan != null || GuestHostChoosing) return;
+            if (LiveRace == null || LiveRace.RaceId != p.RaceId)
+                Plugin.Log.LogInfo("Carrera en marcha: " + p.StageName + ", " + p.Grid.Count + " pilotos. Entrarás en la siguiente.");
+            LiveRace = p;
+            lastRaceInfoAt = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>Clasificación de la carrera en marcha: como Standings(), con los de su parrilla.</summary>
+        internal List<(CSteamID id, Phase phase, float progress, int ms)> LiveStandings()
+        {
+            var list = new List<(CSteamID, Phase, float, int)>();
+            if (LiveRace == null) return list;
+            foreach (ulong g in LiveRace.Grid)
+            {
+                var id = new CSteamID(g);
+                if (id == Me) list.Add((id, Phase.Menu, 0f, -1)); // volvió antes a la sala
+                else if (Peers.TryGetValue(g, out var p))
+                {
+                    bool inRace = p.RaceId == LiveRace.RaceId;
+                    var ph = inRace ? p.Phase : Phase.Menu;
+                    list.Add((id, ph, ph == Phase.Finished ? 1f : p.Progress, p.FinishMs));
+                }
+            }
+            int Rank(Phase ph) => ph == Phase.Finished ? 0 : ph == Phase.Dnf || ph < Phase.Loading ? 2 : 1;
+            list.Sort((a, b) =>
+            {
+                int ra = Rank(a.Item2), rb = Rank(b.Item2);
+                if (ra != rb) return ra.CompareTo(rb);
+                if (ra == 0) return a.Item4.CompareTo(b.Item4);
+                return b.Item3.CompareTo(a.Item3);
+            });
+            return list;
+        }
+    }
+}
