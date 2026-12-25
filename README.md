@@ -28,6 +28,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala» | `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs` |
 | Menú de pausa: no detiene la carrera; «abandonar y espectar» y «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
 | Modo espectador: cámaras de la repetición (automática o helicóptero) siguiendo a quien sigue en el tramo | `src/Mp.Spectator.cs` |
+| Carrera en marcha vista desde la sala (al entrar tarde o volver antes): clasificación en directo; se entra en la siguiente | `src/Mp.LiveRace.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
@@ -78,7 +79,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-resultados` | unida | Cierre 60 s después del primero en meta; clasificación en directo, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | unida | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
 | `feat/camara-parrilla` | unida | En la parrilla, la cámara enfoca al primero de la parrilla en lugar de a tu coche. |
-| `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
+| `feat/unirse-en-carrera` | en prueba | Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente (después: verla en directo como espectador). |
 
 #### Ideas para más adelante
 
