@@ -46,6 +46,8 @@ namespace ArtOfRallyMultijugador
             var quit = pause.RetireButton;
             pauseSpectate = CloneButton(quit, "MP abandonar y espectar", "abandonar y espectar", () => AbandonFromPause(pause, false));
             pauseLeave = CloneButton(quit, "MP abandonar y salir", "abandonar y salir", () => AbandonFromPause(pause, true));
+            // Espectar necesita las cámaras del modo espectador (feat/modo-espectador): oculto hasta entonces.
+            pauseSpectate.gameObject.SetActive(false);
             // Reiniciar desincronizaría la carrera; salir al menú lo cubre «abandonar y salir».
             pause.RestartButton.gameObject.SetActive(false);
             quit.gameObject.SetActive(false);
