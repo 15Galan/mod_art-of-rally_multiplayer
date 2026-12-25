@@ -40,8 +40,9 @@ namespace ArtOfRallyMultijugador
         /// <summary>Inclinación de la cámara (grados hacia abajo): baja, casi como la del garaje del juego.</summary>
         const float ScenePitch = 12f;
 
-        // Tus coches de escaparate movidos, para dejarlos como estaban.
+        // Tus coches de escaparate movidos o con los faros apagados, para dejarlos como estaban.
         readonly Dictionary<GameObject, (Vector3 pos, Quaternion rot)> movedDisplays = new Dictionary<GameObject, (Vector3, Quaternion)>();
+        readonly List<Light> dimmedLights = new List<Light>();
 
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
 
@@ -153,8 +154,9 @@ namespace ArtOfRallyMultijugador
             Vector3 SlotPos(Vector3 s) => centre + lateral * s.x + depth * s.y;
             Quaternion SlotRot(Vector3 s) => Quaternion.AngleAxis(s.z, Vector3.up) * baseRot;
 
-            // Tu coche, en su plaza.
+            // Tu coche, en su plaza y con los faros sin luz.
             mineGo.transform.SetPositionAndRotation(SlotPos(scene[0]), SlotRot(scene[0]));
+            DimHeadlights(mineGo, true);
 
             var wanted = new HashSet<ulong>();
             int slot = 1;
@@ -176,6 +178,7 @@ namespace ArtOfRallyMultijugador
                     catch (System.Exception e) { Plugin.Log.LogWarning("Garaje: no se pudo mostrar el coche de " + p.Name + ": " + e.Message); car = null; }
                     if (car == null) { lineup.Remove(m.m_SteamID); continue; }
                     car.Key = key;
+                    DimHeadlights(car.Go, false);
                     lineup[m.m_SteamID] = car;
                 }
                 car.Go.transform.SetPositionAndRotation(SlotPos(s), SlotRot(s));
@@ -211,6 +214,17 @@ namespace ArtOfRallyMultijugador
             if (n == 0) return carHome + depth * 4.7f;
             var c = sum / n;
             return new Vector3(c.x, carHome.y, c.z);
+        }
+
+        /// <summary>Faros encendidos pero sin luz: con varios coches de noche, la escena se quemaba.</summary>
+        void DimHeadlights(GameObject car, bool remember)
+        {
+            foreach (var l in car.GetComponentsInChildren<Light>(true))
+            {
+                if (!l.enabled) continue;
+                l.enabled = false;
+                if (remember) dimmedLights.Add(l);
+            }
         }
 
         /// <summary>
@@ -290,12 +304,14 @@ namespace ArtOfRallyMultijugador
 
         void ClearLineup()
         {
-            if (lineup.Count == 0 && lineupFrameKey == null && movedDisplays.Count == 0) return;
+            if (lineup.Count == 0 && lineupFrameKey == null && movedDisplays.Count == 0 && dimmedLights.Count == 0) return;
             foreach (var c in lineup.Values) DestroyShowCar(c);
             lineup.Clear();
-            // Tus coches de escaparate vuelven a su sitio.
+            // Tus coches de escaparate vuelven a su sitio y con sus faros.
             foreach (var kv in movedDisplays) if (kv.Key) kv.Key.transform.SetPositionAndRotation(kv.Value.pos, kv.Value.rot);
             movedDisplays.Clear();
+            foreach (var l in dimmedLights) if (l) l.enabled = true;
+            dimmedLights.Clear();
             lineupFrameKey = null;
             lineupFrameAt = -1f;
         }
