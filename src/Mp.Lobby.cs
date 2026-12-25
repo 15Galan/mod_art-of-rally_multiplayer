@@ -211,11 +211,13 @@ namespace ArtOfRallyMultijugador
             {
                 var f = Friends[i];
                 var row = roomFriends.Rows[i];
-                row.SetWidths(0f, 300f, 210f, 120f, 0f);
+                row.SetWidths(0f, 280f, 200f, 150f, 0f);
                 bool here = inRoom.Contains(f.Id.m_SteamID);
                 bool invited = Invited.Contains(f.Id.m_SteamID);
                 string where = f.PlayingThisGame ? "en art of rally" : f.InOtherGame ? "en otro juego" : "en línea";
-                string action = here ? "en la sala" : invited ? "reenviar" : full ? "sala llena" : "invitar";
+                // Con la sala llena no se puede invitar: la acción queda vacía (un «sala llena» parecería
+                // que es la sala del amigo la que está llena).
+                string action = here ? "en la sala" : full ? null : invited ? "reenviar" : "invitar";
                 row.Set(null, f.Name, where, action);
                 row.interactable = !here && !full;
                 var id = f.Id;
