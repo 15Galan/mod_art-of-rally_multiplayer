@@ -32,6 +32,7 @@ namespace ArtOfRallyMultijugador
         Pong = 8,
         Setup = 9,
         Cancel = 10,
+        Conditions = 11,
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>

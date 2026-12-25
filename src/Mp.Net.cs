@@ -486,6 +486,9 @@ namespace ArtOfRallyMultijugador
                 case Msg.Cancel:
                     if (fromHost) OnCancel(r.ReadInt32());
                     break;
+                case Msg.Conditions:
+                    if (fromHost) OnConditions(RaceConditions.Read(r));
+                    break;
                 case Msg.Go:
                     if (fromHost) OnGo(r.ReadInt32(), r.ReadSingle(), from.Rtt);
                     break;
@@ -558,6 +561,8 @@ namespace ArtOfRallyMultijugador
                 RefreshMembers();
                 Broadcast(BuildState(), true);
                 if (IsHost) PublishLobbyInfo();
+                // Mientras el anfitrión elige, se repiten las condiciones para quien acabe de entrar.
+                if (IsHost && HostSettingUp) BroadcastConditions();
             }
             if (now >= nextPing)
             {
