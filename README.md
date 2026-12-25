@@ -72,7 +72,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-condiciones` | unida | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
 | `feat/pantalla-garaje` | unida | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
 | `feat/parrilla-salida` | unida | Parrilla tras la introducción con salida automática, abandonar en la pausa, sin fantasmas ni clasificaciones online. |
-| `feat/pausa-multijugador` | en prueba | La pausa no detiene la carrera; sin reiniciar ni modo foto; «abandonar y salir» a la sala. |
+| `feat/pausa-multijugador` | unida | La pausa no detiene la carrera; sin reiniciar ni modo foto; «abandonar y salir» a la sala. |
 | `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
 | `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
