@@ -63,7 +63,11 @@ namespace ArtOfRallyMultijugador
             }
             KitScreen.Space(col, 24f);
             resultsNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
-            specFollow = KitSelector.Create(col, "siguiendo", null, 0, i => { if (i < SpecIds.Count) SpecTarget = SpecIds[i]; });
+            specFollow = KitSelector.Create(col, "siguiendo", null, 0, i =>
+            {
+                SpecFollowLeader = i == 0;
+                if (i > 0 && i <= SpecIds.Count) SpecTarget = SpecIds[i - 1];
+            });
             specCamera = KitSelector.Create(col, "cámara", new[] { "automática", "helicóptero" }, 0, i => SetSpecHeliOnly(i == 1));
             resultsAgain = KitButton.Create(col, "otra carrera", HostAgain);
             resultsBack = KitButton.Create(col, "volver a la sala", LeaveToRoom);
@@ -180,13 +184,13 @@ namespace ArtOfRallyMultijugador
             specFollow.gameObject.SetActive(show);
             specCamera.gameObject.SetActive(show);
             if (!show) return;
-            var names = new List<string>();
+            var names = new List<string> { "primero" + (SpecFollowLeader ? "  ·  " + NameOf(SpecTarget) : "") };
             foreach (var id in SpecIds) names.Add(NameOf(id));
-            string key = string.Join("|", names) + "#" + SpecTarget.m_SteamID;
+            string key = string.Join("|", names) + "#" + SpecFollowLeader + SpecTarget.m_SteamID;
             if (key != specOptionsKey)
             {
                 specOptionsKey = key;
-                specFollow.SetOptions(names, SpecIds.IndexOf(SpecTarget));
+                specFollow.SetOptions(names, SpecFollowLeader ? 0 : SpecIds.IndexOf(SpecTarget) + 1);
             }
             specCamera.SetIndex(SpecHeliOnly ? 1 : 0);
         }

@@ -27,6 +27,8 @@ namespace ArtOfRallyMultijugador
         /// <summary>Pilotos que se pueden seguir (en el tramo), en orden de parrilla.</summary>
         internal readonly List<CSteamID> SpecIds = new List<CSteamID>();
         internal CSteamID SpecTarget;
+        internal bool SpecFollowLeader = true; // «primero»: siempre a quien va en cabeza
+        const float LeaderMargin = 3f;        // metros de ventaja para cambiar de líder (evita saltos en un empate)
         internal bool Spectating;
         internal bool SpecHeliOnly;
 
@@ -35,7 +37,8 @@ namespace ArtOfRallyMultijugador
             bool want = InMpStage && ResultsScreenOpen && LocalPhase >= Phase.Finished;
             if (want) RefreshSpecIds();
             if (!want || SpecIds.Count == 0) { if (Spectating) StopSpectating(); return; }
-            if (!SpecIds.Contains(SpecTarget)) SpecTarget = LeaderAmong(SpecIds);
+            if (SpecFollowLeader) SpecTarget = LeaderWithMargin();
+            else if (!SpecIds.Contains(SpecTarget)) SpecTarget = LeaderAmong(SpecIds);
             var target = SpecTransform(SpecTarget);
             if (!target) return;
             if (!Spectating)
@@ -45,7 +48,13 @@ namespace ArtOfRallyMultijugador
                 Plugin.Log.LogInfo("Espectador: siguiendo a " + NameOf(SpecTarget) + ".");
                 SetSpecLive(PickSpecCamera(), target);
             }
-            else if (target != specLiveTarget || !specLive) SetSpecLive(PickSpecCamera(), target);
+            else if (!specLive) SetSpecLive(PickSpecCamera(), target);
+            else if (target != specLiveTarget)
+            {
+                // Con «primero», el cambio de líder no cambia de plano: la misma cámara mira al nuevo.
+                if (SpecFollowLeader) RetargetSpec(target);
+                else SetSpecLive(PickSpecCamera(), target);
+            }
             else if (!SpecHeliOnly && now >= specSwitchAt) SetSpecLive(PickSpecCamera(), target);
             // Como el juego: el travelling deja de mirar al coche un fotograma después de empezar.
             if (specDropLookAtFrame >= 0 && Time.frameCount >= specDropLookAtFrame)
@@ -79,6 +88,24 @@ namespace ArtOfRallyMultijugador
             foreach (var id in ids)
                 if (Peers[id.m_SteamID].Progress > Peers[best.m_SteamID].Progress) best = id;
             return best;
+        }
+
+        /// <summary>El que va en cabeza, pero sin cambiar de piloto por menos de LeaderMargin metros.</summary>
+        CSteamID LeaderWithMargin()
+        {
+            var best = LeaderAmong(SpecIds);
+            if (!SpecIds.Contains(SpecTarget) || best == SpecTarget) return best;
+            float gap = (Peers[best.m_SteamID].Progress - Peers[SpecTarget.m_SteamID].Progress) * Track.TotalMeters;
+            return gap > LeaderMargin ? best : SpecTarget;
+        }
+
+        /// <summary>Mismo plano, otro coche: las fijas y el travelling siguen donde estaban y miran al nuevo.</summary>
+        void RetargetSpec(Transform target)
+        {
+            if (specLive.Follow != specAnchor) specLive.Follow = target;
+            if (specLive.LookAt != null || specDropLookAtFrame >= 0) specLive.LookAt = target;
+            specLiveTarget = target;
+            Plugin.Log.LogInfo("Espectador: nuevo líder, " + NameOf(SpecTarget) + ".");
         }
 
         Transform SpecTransform(CSteamID id) =>
