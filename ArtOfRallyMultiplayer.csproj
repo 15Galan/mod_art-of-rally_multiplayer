@@ -24,6 +24,8 @@
   <PropertyGroup>
     <ManagedDir>$(GameDir)/artofrally_Data/Managed</ManagedDir>
     <BepInExDir>$(GameDir)/BepInEx</BepInExDir>
+    <!-- El código descompilado del juego (ver CONTRIBUTING.md) no forma parte del mod. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);decompiled/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
