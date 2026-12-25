@@ -26,6 +26,8 @@
     <BepInExDir>$(GameDir)/BepInEx</BepInExDir>
     <!-- El código descompilado del juego (ver CONTRIBUTING.md) no forma parte del mod. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);decompiled/**</DefaultItemExcludes>
+    <!-- El lector de Git del SDK (SourceLink) no admite repositorios SHA-256; el mod no lo necesita. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
   <ItemGroup>
