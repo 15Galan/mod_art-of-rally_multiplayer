@@ -25,6 +25,7 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Pantalla de condiciones (con «aleatorio»), sincronización y sorteo | `src/Mp.ConditionsScreen.cs`, `src/Mp.Conditions.cs`, `src/Conditions.cs` |
 | Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
 | Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) | `src/Mp.GridScreen.cs` |
+| Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala» | `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs` |
 | Menú de pausa: no detiene la carrera; «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera | `src/Mp.cs` |
@@ -73,7 +74,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-garaje` | unida | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
 | `feat/parrilla-salida` | unida | Parrilla tras la introducción con salida automática, abandonar en la pausa, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | unida | La pausa no detiene la carrera; sin reiniciar ni modo foto; «abandonar y salir» a la sala. |
-| `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
+| `feat/pantalla-resultados` | unida | Cierre 60 s después del primero en meta; clasificación en directo, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
 | `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
 

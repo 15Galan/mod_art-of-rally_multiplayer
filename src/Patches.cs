@@ -137,7 +137,7 @@ namespace ArtOfRallyMultijugador
 
     /// <summary>
     /// En multijugador, al acabar (o saltar) la introducción se abre la parrilla del mod en lugar de
-    /// la pantalla previa del juego.
+    /// la pantalla previa del juego, y al terminar, los resultados en lugar de su fin de tramo.
     /// </summary>
     [HarmonyPatch(typeof(PanelManager), nameof(PanelManager.AddPanelClearHistory))]
     internal static class GridScreenPatch
@@ -145,9 +145,14 @@ namespace ArtOfRallyMultijugador
         static bool Prefix(Panel panel)
         {
             var mp = Mp.I;
-            if (mp == null || !mp.InMpStage || !Mp.IsPreStagePanel(panel)) return true;
-            try { mp.ShowGridScreen(); return false; }
-            catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); return true; }
+            if (mp == null || !mp.InMpStage) return true;
+            try
+            {
+                if (Mp.IsPreStagePanel(panel)) { mp.ShowGridScreen(); return false; }
+                if (Mp.IsPostStagePanel(panel)) { mp.ShowResultsScreen(); return false; }
+            }
+            catch (Exception e) { Plugin.Log.LogError("Parrilla o resultados: " + e); }
+            return true;
         }
     }
 

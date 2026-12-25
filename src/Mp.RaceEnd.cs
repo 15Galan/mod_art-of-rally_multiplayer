@@ -1,0 +1,89 @@
+using UnityEngine;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>
+    /// Cierre de la carrera: cuando llega el primero, el anfitrión pone en marcha una cuenta atrás
+    /// de 60 segundos; cuando han terminado todos o se agota, la carrera se cierra y a quien siga
+    /// en el tramo se le da por no terminado.
+    /// </summary>
+    public sealed partial class Mp
+    {
+        const float FinishWindow = 60f;
+        float raceEndAt = -1f;      // fin de la cuenta atrás (-1 = nadie ha llegado aún)
+        internal bool RaceOver;     // la carrera se ha cerrado
+        int raceOverSentFor;        // (anfitrión) carrera ya cerrada
+
+        /// <summary>Segundos que quedan para el cierre; -1 si no hay cuenta atrás.</summary>
+        internal float RaceEndCountdown => raceEndAt < 0f || RaceOver ? -1f : Mathf.Max(0f, raceEndAt - Time.realtimeSinceStartup);
+
+        void ResetRaceEnd()
+        {
+            raceEndAt = -1f;
+            RaceOver = false;
+        }
+
+        /// <summary>Anfitrión: cuenta atrás al llegar el primero y cierre con todos o al agotarse.</summary>
+        void TickRaceEnd(float now)
+        {
+            if (!InMpStage || RaceOver) return;
+            if (!IsHost)
+            {
+                // Por si el anfitrión desaparece: se cierra igualmente poco después de su cuenta atrás.
+                if (raceEndAt > 0f && now >= raceEndAt + 5f) OnRaceOver(Plan.RaceId);
+                return;
+            }
+            if (raceOverSentFor == Plan.RaceId) return;
+            bool anyFinished = false, allDone = true;
+            int count = 0;
+            foreach (var id in Participants())
+            {
+                if (!IsComing(id)) continue;
+                count++;
+                var ph = PhaseOf(id);
+                if (ph == Phase.Finished) anyFinished = true;
+                if (ph < Phase.Finished) allDone = false;
+            }
+            if (count == 0) return;
+            if (anyFinished && raceEndAt < 0f)
+            {
+                raceEndAt = now + FinishWindow;
+                Broadcast(Packet.Build(Msg.RaceEnd, w => { w.Write(Plan.RaceId); w.Write(FinishWindow); }), true);
+                Plugin.Log.LogInfo("Primero en meta: la carrera se cierra en " + FinishWindow + " s.");
+            }
+            if (allDone || (raceEndAt > 0f && now >= raceEndAt))
+            {
+                raceOverSentFor = Plan.RaceId;
+                Broadcast(Packet.Build(Msg.RaceOver, w => w.Write(Plan.RaceId)), true);
+                Plugin.Log.LogInfo(allDone ? "Han terminado todos: carrera cerrada." : "Fin de la cuenta atrás: carrera cerrada.");
+                OnRaceOver(Plan.RaceId);
+            }
+        }
+
+        void OnRaceEnd(int raceId, float seconds, float rttToHost)
+        {
+            if (Plan == null || Plan.RaceId != raceId || RaceOver) return;
+            raceEndAt = Time.realtimeSinceStartup + Mathf.Max(0f, seconds - rttToHost * 0.5f);
+        }
+
+        /// <summary>La carrera se ha cerrado: quien siga en el tramo termina sin tiempo.</summary>
+        void OnRaceOver(int raceId)
+        {
+            if (Plan == null || Plan.RaceId != raceId || RaceOver) return;
+            RaceOver = true;
+            if (!InMpStage || LocalPhase >= Phase.Finished) return;
+            Plugin.Log.LogInfo("Carrera cerrada sin haber terminado.");
+            var em = ExistingEventManager();
+            try
+            {
+                if (em != null && em.status == EventStatusEnums.EventStatus.UNDERWAY)
+                {
+                    if (MpPaused) SetMpPaused(false, null);
+                    em.OnEventOver(true); // como un daño terminal: el juego cierra el tramo
+                }
+            }
+            catch (System.Exception e) { Plugin.Log.LogError("Cierre de carrera: " + e); }
+            OnLocalFinished(true);
+        }
+    }
+}
