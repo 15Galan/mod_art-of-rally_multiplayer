@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,12 +22,15 @@ namespace ArtOfRallyMultiplayer
         Ui.KitScreen singleScreen;
         CustomButton singleButton;
         readonly List<Selectable> singleModes = new List<Selectable>();
+        /// <summary>Pantallas que abren los botones que siguen en el menú principal (ajustes, mods…).</summary>
+        readonly HashSet<Panel> mainMenuTargets = new HashSet<Panel>();
 
         void ResetSinglePlayerRefs()
         {
             singleScreen = null;
             singleButton = null;
             singleModes.Clear();
+            mainMenuTargets.Clear();
         }
 
         /// <summary>
@@ -66,6 +71,7 @@ namespace ArtOfRallyMultiplayer
             singleScreen.Pushed = () => Ui.KitScreen.LinkVertical(singleModes, wrap: true);
             // El menú principal selecciona siempre su primer botón al abrirse (era «carrera»).
             main.FirstSelected = singleButton.gameObject;
+            CollectMainMenuTargets(column);
             Plugin.Log.LogInfo("Single player modes moved to the 'un jugador' screen.");
             return singleButton;
         }
@@ -73,6 +79,75 @@ namespace ArtOfRallyMultiplayer
         void OpenSinglePlayer()
         {
             if (singleScreen) singleScreen.Push(singleModes[0].gameObject);
+        }
+
+        /// <summary>
+        /// Al volver de un tramo (o tras la animación de fin de temporada) el juego apila el menú
+        /// principal y, encima, la pantalla del modo. Se mete «un jugador» entre las dos para que
+        /// «atrás» pase por ella, como si se hubiera llegado desde el menú.
+        /// </summary>
+        void TickSinglePlayerStack()
+        {
+            if (!singleScreen || reopenRoom || InRoom || LocalPhase != Phase.Menu) return;
+            var stack = Traverse.Create(panels).Field("panelStack").GetValue<Stack<Panel>>();
+            if (stack == null || stack.Count < 2) return;
+            var topFirst = stack.ToArray();
+            int n = topFirst.Length;
+            var above = topFirst[n - 2];
+            if (topFirst[n - 1] != panels.MainPanel || !IsSinglePlayerPanel(above)) return;
+
+            stack.Clear();
+            stack.Push(panels.MainPanel);
+            stack.Push(singleScreen.Panel);
+            for (int i = n - 2; i >= 0; i--) stack.Push(topFirst[i]);
+            // Al volver, seleccionado el modo del que se viene.
+            var mode = ModeButton(GameModeManager.GameMode);
+            singleScreen.Panel.FirstSelected = (mode ? mode : singleModes[0]).gameObject;
+            Traverse.Create(singleScreen.Panel).Field("LastSelected").SetValue(null);
+            Plugin.Log.LogInfo($"'un jugador' screen inserted under '{above.name}'.");
+        }
+
+        bool IsSinglePlayerPanel(Panel p) =>
+            p && p != singleScreen.Panel && p != panels.ExitPanel && !mainMenuTargets.Contains(p) && !p.GetComponent<Ui.KitScreen>();
+
+        Selectable ModeButton(GameModeManager.GAME_MODES mode)
+        {
+            switch (mode)
+            {
+                case GameModeManager.GAME_MODES.CAREER: return singleModes[0];
+                case GameModeManager.GAME_MODES.TIME_ATTACK: return singleModes[1];
+                case GameModeManager.GAME_MODES.CUSTOM: return singleModes[2];
+                case GameModeManager.GAME_MODES.DAILY:
+                case GameModeManager.GAME_MODES.WEEKLY: return singleModes[3];
+                case GameModeManager.GAME_MODES.FREEROAM: return singleModes[4];
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Lee a qué pantallas llevan los botones que quedan en el menú principal (los argumentos de
+        /// sus acciones guardadas en la escena), para no confundirlas con las de un modo.
+        /// </summary>
+        void CollectMainMenuTargets(Transform column)
+        {
+            mainMenuTargets.Clear();
+            foreach (Transform child in column)
+            {
+                var button = child.GetComponent<Button>();
+                if (!button) continue;
+                var calls = Traverse.Create(button.onClick).Field("m_PersistentCalls").Field("m_Calls").GetValue<IList>();
+                if (calls == null) continue;
+                foreach (var call in calls)
+                {
+                    var arg = Traverse.Create(call).Field("m_Arguments").Field("m_ObjectArgument").GetValue<Object>();
+                    Panel target = null;
+                    if (arg is Panel p) target = p;
+                    else if (arg is GameObject go) target = go.GetComponent<Panel>();
+                    else if (arg is Component c) target = c.GetComponent<Panel>();
+                    if (target) mainMenuTargets.Add(target);
+                }
+            }
+            Plugin.Log.LogInfo($"Main menu screens kept out of 'un jugador': {mainMenuTargets.Count}.");
         }
     }
 }
