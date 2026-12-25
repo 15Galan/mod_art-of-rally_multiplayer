@@ -301,7 +301,8 @@ namespace ArtOfRallyMultijugador
         {
             GuestHostChoosing = true;
             guestShowConditions = true;
-            ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
+            // Si vuelves antes de que se cierre, los demás siguen corriendo: en la sala verás cómo va.
+            if (RaceOver) ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
         }
 
         void OnPlan(RacePlan p)
