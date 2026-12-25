@@ -81,7 +81,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-resultados` | unida | Cierre 60 s después del primero en meta; clasificación en directo, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | unida | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
 | `feat/camara-parrilla` | unida | En la parrilla, la cámara enfoca al primero de la parrilla en lugar de a tu coche. |
-| `feat/unirse-en-carrera` | en prueba | Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente (después: verla en directo como espectador). |
+| `feat/unirse-en-carrera` | unida (v1.0.0); sigue: verla en directo | Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente. Pendiente: verla en directo como espectador. |
 
 #### Ideas para más adelante
 
