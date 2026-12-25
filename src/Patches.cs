@@ -102,4 +102,14 @@ namespace ArtOfRallyMultijugador
             catch (Exception e) { Plugin.Log.LogError("Carga: " + e); }
         }
     }
+
+    /// <summary>
+    /// En el garaje multijugador tu coche no gira: con la cámara de la escena se descolocaría. Se
+    /// salta el giro del juego en lugar de deshacerlo después (eso lo hacía vibrar).
+    /// </summary>
+    [HarmonyPatch(typeof(CarChooserManager), "Update")]
+    internal static class CarRotationPatch
+    {
+        static bool Prefix() => !(Mp.I != null && Mp.I.GarageScreenOpen);
+    }
 }

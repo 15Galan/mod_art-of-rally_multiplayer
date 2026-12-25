@@ -180,7 +180,7 @@ namespace ArtOfRallyMultijugador
         float hudBgNextTry;
 
         /// <summary>
-        /// Fondo del panel: el mismo gris semiopaco que el del cronómetro del juego (se lee de su HUD;
+        /// Fondo del panel y de las etiquetas de nombre: el mismo gris semiopaco que el del cronómetro del juego (se lee de su HUD;
         /// mientras no se encuentra, se usa uno parecido).
         /// </summary>
         void UpdateHudBackground()
@@ -206,6 +206,7 @@ namespace ArtOfRallyMultijugador
             hudBg.SetPixel(0, 0, colour);
             hudBg.Apply();
             hudBox.normal.background = hudBg;
+            S.Tag.normal.background = hudBg; // las etiquetas de nombre, con el mismo fondo
         }
 
         /// <summary>

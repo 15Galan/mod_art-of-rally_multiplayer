@@ -23,6 +23,7 @@ namespace ArtOfRallyMultijugador
         public int FinishMs = -1;
         public int Version;
         public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
+        public bool GarageReady;        // ha marcado «listo» en el garaje
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -462,6 +463,7 @@ namespace ArtOfRallyMultijugador
                     from.LiveryType = r.ReadInt32();
                     from.FinishMs = r.ReadInt32();
                     from.Areas = r.ReadInt32();
+                    from.GarageReady = r.ReadBoolean();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -488,6 +490,12 @@ namespace ArtOfRallyMultijugador
                     break;
                 case Msg.Conditions:
                     if (fromHost) OnConditions(RaceConditions.Read(r));
+                    break;
+                case Msg.Load:
+                    if (fromHost) OnLoad(r.ReadInt32());
+                    break;
+                case Msg.Countdown:
+                    if (fromHost) OnCountdown(r.ReadInt32(), r.ReadSingle(), from.Rtt);
                     break;
                 case Msg.Go:
                     if (fromHost) OnGo(r.ReadInt32(), r.ReadSingle(), from.Rtt);
@@ -542,6 +550,7 @@ namespace ArtOfRallyMultijugador
                 w.Write(car.livery != null ? (int)car.livery.Type : 0);
                 w.Write(LocalFinishMs);
                 w.Write(LocalAreas());
+                w.Write(GarageReady);
             });
         }
 

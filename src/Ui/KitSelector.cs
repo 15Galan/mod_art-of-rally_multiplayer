@@ -80,6 +80,20 @@ namespace ArtOfRallyMultijugador.Ui
             set { readOnly = value; Refresh(); }
         }
 
+        /// <summary>
+        /// Acerca las flechas y el valor a la etiqueta: valueX es el centro del valor (en la
+        /// contrarreloj, 620) y width el ancho total del selector.
+        /// </summary>
+        internal void SetValueColumn(float valueX, float width)
+        {
+            Bind();
+            float shift = valueX - value.rectTransform.anchoredPosition.x;
+            foreach (var g in new Graphic[] { left, right, value })
+                g.rectTransform.anchoredPosition += new Vector2(shift, 0f);
+            var rt = (RectTransform)transform;
+            rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
+        }
+
         internal string Label
         {
             get => label.text;

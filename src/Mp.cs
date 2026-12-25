@@ -86,6 +86,9 @@ namespace ArtOfRallyMultijugador
             try { TickMenu(now); }
             catch (Exception e) { LogOnce("Menú: " + e); }
 
+            try { TickGarage(now); }
+            catch (Exception e) { LogOnce("Garaje: " + e); }
+
             try { TickStage(now); }
             catch (Exception e) { LogOnce("Tramo: " + e); }
 
@@ -276,6 +279,8 @@ namespace ArtOfRallyMultijugador
         void OnPlan(RacePlan p)
         {
             bool isNew = Plan == null || Plan.RaceId != p.RaceId;
+            // El mismo plan repetido (p. ej. al cargar el anfitrión): no hay que volver al garaje.
+            if (!isNew && p.SameRace(Plan)) { Plan.Grid = p.Grid; return; }
             Plan = p;
             GuestHostChoosing = false;
             if (RaceActive && racedRaceId == p.RaceId) return; // ya estamos en esta carrera

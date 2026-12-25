@@ -151,7 +151,9 @@ namespace ArtOfRallyMultijugador.Ui
             var es = EventSystem.current;
             if (!es) return;
             var sel = es.currentSelectedGameObject;
-            if (sel && sel.activeInHierarchy) return;
+            // También si lo seleccionado es de otra pantalla: al volver atrás el juego restaura la
+            // «última selección» del panel, que puede ser un botón de una pantalla ya cerrada.
+            if (sel && sel.activeInHierarchy && sel.transform.IsChildOf(transform)) return;
             var first = FirstSelectable();
             if (first) es.SetSelectedGameObject(first.gameObject);
         }
