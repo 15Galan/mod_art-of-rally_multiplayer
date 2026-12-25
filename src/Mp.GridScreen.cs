@@ -19,7 +19,7 @@ namespace ArtOfRallyMultijugador
         KitScreen gridScreen;
         Text gridHeading, gridSub, gridNote;
         readonly List<KitRow> gridRows = new List<KitRow>();
-        KitButton gridSettings;
+        KitButton gridSettings, gridSpectate, gridLeave;
         float gridShownAt = -1f;        // cuándo se abrió la parrilla (-1 = aún no)
         bool gridStarted;               // ya se ha lanzado la salida del juego
         float nextGridRefresh;
@@ -77,6 +77,8 @@ namespace ArtOfRallyMultijugador
             KitScreen.Space(col, 24f);
             gridNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
             gridSettings = KitButton.Create(col, "ajustes", OpenStageSettings);
+            gridSpectate = KitButton.Create(col, "abandonar y espectar", AbandonAndSpectate);
+            gridLeave = KitButton.Create(col, "abandonar y salir", AbandonAndLeave);
             gridScreen = s;
         }
 
@@ -85,6 +87,25 @@ namespace ArtOfRallyMultijugador
         {
             try { GameEntryPoint.EventManager.preStageScreen.SettingsButton.onClick.Invoke(); }
             catch (System.Exception e) { Plugin.Log.LogWarning("Ajustes: " + e.Message); }
+        }
+
+        /// <summary>Abandona sin salir del tramo: se sigue viendo la parrilla y la lista de pilotos.</summary>
+        void AbandonAndSpectate()
+        {
+            if (LocalPhase >= Phase.Finished) return;
+            OnLocalFinished(true);
+            Plugin.Log.LogInfo("Abandono en la parrilla (espectador).");
+            nextGridRefresh = 0f;
+        }
+
+        /// <summary>Abandona y vuelve a la sala.</summary>
+        void AbandonAndLeave()
+        {
+            if (LocalPhase < Phase.Finished) OnLocalFinished(true);
+            Plugin.Log.LogInfo("Abandono en la parrilla: vuelta a la sala.");
+            try { CarMaterialManager.DisableDirtLock(); } catch { }
+            Time.timeScale = 1f;
+            SceneLoader.LoadLevel(MainMenuScene);
         }
 
         void TickGrid(float now)
@@ -130,8 +151,15 @@ namespace ArtOfRallyMultijugador
                 row.Set((i + 1).ToString(), NameOf(id), car ?? "", GridStateText(phase));
             }
 
+            bool abandoned = LocalPhase == Phase.Dnf;
+            gridSpectate.SetEnabled(!abandoned);
+            if (abandoned && UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject == gridSpectate.gameObject)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(gridLeave.gameObject);
+            KitScreen.LinkVertical(new Selectable[] { gridSettings, gridSpectate, gridLeave });
+
             float left = Mathf.Max(0f, gridShownAt + GridTimeout - Time.realtimeSinceStartup);
-            gridNote.text = arrived < total
+            gridNote.text = abandoned ? (GoReceived ? "Has abandonado. Los demás ya han salido." : "Has abandonado: verás la salida desde aquí.")
+                : arrived < total
                 ? "Esperando a que carguen todos (" + arrived + "/" + total + ")…" + (IsHost ? "  La salida será en " + Mathf.CeilToInt(left) + " s como mucho." : "")
                 : "¡Todos en la parrilla! La salida es en unos segundos.";
         }
