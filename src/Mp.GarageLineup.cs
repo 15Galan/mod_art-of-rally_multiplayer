@@ -24,13 +24,24 @@ namespace ArtOfRallyMultijugador
         Coroutine lineupMove;
         bool lineupLogged;
 
-        // Plazas (lateral, fondo) en metros respecto a tu coche, vistas desde la cámara del garaje:
-        // primera fila a tus lados y segunda fila detrás.
-        static readonly Vector2[] Slots =
+        // Escenas fijas según el número de coches (2 a 6), centradas en el círculo de luz del garaje.
+        // Cada plaza es (lateral, fondo, giro): metros respecto al centro del círculo vistos desde la
+        // cámara del juego (fondo positivo = más lejos) y grados de giro sobre la orientación del
+        // escaparate. La primera plaza es la tuya; las demás, en el orden de la sala.
+        static readonly Vector3[][] Scenes =
         {
-            new Vector2(3.4f, 0.6f), new Vector2(-3.4f, 0.4f),
-            new Vector2(0.6f, 5.6f), new Vector2(-3.6f, 5.2f), new Vector2(4.4f, 5.4f),
+            new[] { new Vector3(-2.8f, -1.2f, 0f), new Vector3(3.0f, 0.4f, -10f) },
+            new[] { new Vector3(0f, -2.2f, 0f), new Vector3(-5.6f, 0.6f, 10f), new Vector3(5.6f, 0.9f, -12f) },
+            new[] { new Vector3(-2.9f, -2.6f, 0f), new Vector3(3.0f, -2.2f, -7f), new Vector3(-3.2f, 3.6f, 9f), new Vector3(3.5f, 3.9f, -11f) },
+            new[] { new Vector3(0f, -2.9f, 0f), new Vector3(-5.8f, -2.3f, 7f), new Vector3(5.8f, -2.0f, -9f), new Vector3(-2.9f, 3.7f, 11f), new Vector3(3.2f, 4.0f, -6f) },
+            new[] { new Vector3(0f, -3.0f, 0f), new Vector3(-6.0f, -2.5f, 7f), new Vector3(6.0f, -2.2f, -9f), new Vector3(-5.8f, 3.8f, -6f), new Vector3(0.2f, 4.3f, 12f), new Vector3(6.1f, 3.9f, -10f) },
         };
+
+        /// <summary>Inclinación de la cámara (grados hacia abajo): baja, casi como la del garaje del juego.</summary>
+        const float ScenePitch = 12f;
+
+        // Tus coches de escaparate movidos, para dejarlos como estaban.
+        readonly Dictionary<GameObject, (Vector3 pos, Quaternion rot)> movedDisplays = new Dictionary<GameObject, (Vector3, Quaternion)>();
 
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
 
@@ -126,21 +137,31 @@ namespace ArtOfRallyMultijugador
             var target = chooser ? chooser.transform.Find("CarCameraTarget") : null;
             if (mine == null || !target) return;
             var mineGo = mine.CarGameObject;
+            if (!movedDisplays.ContainsKey(mineGo)) movedDisplays[mineGo] = (mineGo.transform.position, mineGo.transform.rotation);
+            var home = movedDisplays[mineGo];
             if (!lineupLogged) { lineupLogged = true; LogGarageScene(mineGo, target); }
 
-            // Ejes de la escena vistos desde la cámara del garaje: lateral y fondo, en el suelo.
+            // Ejes de la escena vistos desde la cámara del garaje (lateral y fondo, en el suelo) y
+            // centro del círculo de luz.
             Vector3 depth = Vector3.ProjectOnPlane(target.forward, Vector3.up).normalized;
             Vector3 lateral = Vector3.Cross(Vector3.up, depth);
-            float scale = mineGo.transform.lossyScale.x;
-            Vector3 origin = mineGo.transform.position;
+            Vector3 centre = LightCircleCentre(home.pos, depth);
             Quaternion baseRot = Quaternion.Euler(mine.GetDefaultCarRotation());
 
+            var members = Members();
+            var scene = Scenes[Mathf.Clamp(members.Count, 2, 6) - 2];
+            Vector3 SlotPos(Vector3 s) => centre + lateral * s.x + depth * s.y;
+            Quaternion SlotRot(Vector3 s) => Quaternion.AngleAxis(s.z, Vector3.up) * baseRot;
+
+            // Tu coche, en su plaza.
+            mineGo.transform.SetPositionAndRotation(SlotPos(scene[0]), SlotRot(scene[0]));
+
             var wanted = new HashSet<ulong>();
-            int slot = 0;
-            foreach (var m in Members())
+            int slot = 1;
+            foreach (var m in members)
             {
-                if (m == Me || slot >= Slots.Length) continue;
-                int mySlot = slot++;
+                if (m == Me || slot >= scene.Length) continue;
+                var s = scene[slot++];
                 if (!Peers.TryGetValue(m.m_SteamID, out var p)) continue;
                 if (p.Phase != Phase.Garage || p.RaceId != Plan.RaceId || string.IsNullOrEmpty(p.CarPrefab)) continue;
                 wanted.Add(m.m_SteamID);
@@ -157,54 +178,69 @@ namespace ArtOfRallyMultijugador
                     car.Key = key;
                     lineup[m.m_SteamID] = car;
                 }
-
-                // Plaza fija con un pequeño desorden propio de cada piloto (siempre el mismo).
-                var rng = new System.Random((int)(m.m_SteamID ^ (m.m_SteamID >> 32)));
-                float jx = (float)(rng.NextDouble() - 0.5) * 0.7f, jz = (float)(rng.NextDouble() - 0.5) * 1.0f;
-                float yaw = (float)(rng.NextDouble() - 0.5) * 28f;
-                var s = Slots[mySlot];
-                Vector3 pos = origin + (lateral * (s.x + jx) + depth * (s.y + jz)) * scale;
-                car.Go.transform.SetPositionAndRotation(pos, Quaternion.AngleAxis(yaw, Vector3.up) * baseRot);
+                car.Go.transform.SetPositionAndRotation(SlotPos(s), SlotRot(s));
             }
             foreach (var id in new List<ulong>(lineup.Keys))
                 if (!wanted.Contains(id)) { DestroyShowCar(lineup[id]); lineup.Remove(id); }
 
-            // Cámara: se reencuadra cuando cambia el número de coches (tras el acercamiento del juego).
-            string frameKey = wanted.Count.ToString();
-            if (frameKey != lineupFrameKey) { lineupFrameKey = frameKey; lineupFrameAt = now + 0.6f; }
+            // Cámara: se encuadra la escena cuando cambia el número de plazas (tras el acercamiento
+            // del juego, que también cambia el campo de visión).
+            string frameKey = scene.Length.ToString();
+            if (frameKey != lineupFrameKey) { lineupFrameKey = frameKey; lineupFrameAt = now + 1.1f; }
             if (lineupFrameAt > 0f && now >= lineupFrameAt)
             {
                 lineupFrameAt = -1f;
-                FrameLineup(mineGo, target);
+                var points = new List<Vector3>();
+                foreach (var s in scene) points.Add(SlotPos(s));
+                FrameScene(points, target, home.pos.y);
             }
         }
 
         /// <summary>
-        /// Parte del encuadre del garaje del juego: misma dirección, algo más alta y alejada y mirando
-        /// hacia abajo, centrada en el grupo de coches en lugar de en el tuyo.
+        /// Centro del círculo de luz: bajo los focos de la escena (en el tema claro están apagados,
+        /// pero siguen ahí). Si no se encuentran, unos metros detrás de la posición del escaparate.
         /// </summary>
-        void FrameLineup(GameObject mine, Transform target)
+        static Vector3 LightCircleCentre(Vector3 carHome, Vector3 depth)
+        {
+            var diorama = GameObject.Find("CarChooserDiorama");
+            Vector3 sum = Vector3.zero;
+            int n = 0;
+            if (diorama)
+                foreach (var l in diorama.GetComponentsInChildren<Light>(true))
+                    if (l.type == LightType.Spot) { sum += l.transform.position; n++; }
+            if (n == 0) return carHome + depth * 4.7f;
+            var c = sum / n;
+            return new Vector3(c.x, carHome.y, c.z);
+        }
+
+        /// <summary>
+        /// Cámara baja (casi como la del garaje del juego) con la misma orientación, a la distancia
+        /// justa para que la escena quepa en los dos tercios derechos de la pantalla, a la altura de
+        /// los selectores.
+        /// </summary>
+        void FrameScene(List<Vector3> points, Transform target, float groundY)
         {
             var cam = Camera.main;
-            if (!cam) return;
-            Vector3 minePos = mine.transform.position;
-            Vector3 fwd0 = target.forward;
-            Vector3 look0 = target.position + fwd0 * Mathf.Max(0.1f, Vector3.Dot(minePos - target.position, fwd0));
-            float baseDist = Vector3.Distance(target.position, look0);
+            if (!cam || points.Count == 0) return;
+            var rot = Quaternion.Euler(ScenePitch, target.rotation.eulerAngles.y, 0f);
+            Vector3 right = rot * Vector3.right, up = rot * Vector3.up, fwd = rot * Vector3.forward;
 
-            Vector3 centre = minePos;
-            int n = 1;
-            foreach (var c in lineup.Values) if (c != null && c.Go) { centre += c.Go.transform.position; n++; }
-            centre /= n;
+            Vector3 centre = Vector3.zero;
+            foreach (var p in points) centre += p;
+            centre /= points.Count;
+            centre.y = groundY + 1f;
+            float width = 0f;
+            foreach (var p in points) width = Mathf.Max(width, Mathf.Abs(Vector3.Dot(p - centre, right)) * 2f);
+            width += 7f; // un coche de margen
 
-            var e = target.rotation.eulerAngles;
-            float pitch = e.x > 180f ? e.x - 360f : e.x;
-            pitch = Mathf.Clamp(pitch + 14f, 25f, 55f);
-            var rot = Quaternion.Euler(pitch, e.y, 0f);
-            int others = n - 1;
-            float dist = baseDist * (others == 0 ? 1f : others <= 2 ? 1.35f : 1.6f);
-            Vector3 look = look0 + (centre - minePos);
-            Vector3 pos = look - rot * Vector3.forward * dist;
+            float halfH = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfW = halfH * cam.aspect;
+            // La escena ocupa el 60 % de la pantalla (los dos tercios derechos, con margen).
+            float dist = width / (0.6f * 2f * halfW);
+            float visibleW = 2f * dist * halfW, visibleH = 2f * dist * halfH;
+            // Mover la cámara a la izquierda y abajo lleva la escena a la derecha y arriba:
+            // centro de la escena en x = 2/3 y algo por encima de la mitad de la pantalla.
+            Vector3 pos = centre - fwd * dist - right * (visibleW * (2f / 3f - 0.5f)) - up * (visibleH * 0.06f);
 
             if (lineupMove != null) StopCoroutine(lineupMove);
             lineupMove = StartCoroutine(MoveCamera(cam.transform, pos, rot, 0.8f));
@@ -254,9 +290,12 @@ namespace ArtOfRallyMultijugador
 
         void ClearLineup()
         {
-            if (lineup.Count == 0 && lineupFrameKey == null) return;
+            if (lineup.Count == 0 && lineupFrameKey == null && movedDisplays.Count == 0) return;
             foreach (var c in lineup.Values) DestroyShowCar(c);
             lineup.Clear();
+            // Tus coches de escaparate vuelven a su sitio.
+            foreach (var kv in movedDisplays) if (kv.Key) kv.Key.transform.SetPositionAndRotation(kv.Value.pos, kv.Value.rot);
+            movedDisplays.Clear();
             lineupFrameKey = null;
             lineupFrameAt = -1f;
         }
