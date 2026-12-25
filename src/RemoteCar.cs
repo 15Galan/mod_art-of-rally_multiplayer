@@ -23,6 +23,7 @@ namespace ArtOfRallyMultijugador
         readonly List<(Transform t, float maxSteer, float radius)> wheels = new List<(Transform, float, float)>();
         float wheelAngle;
         bool collisionsWanted;
+        Transform headlightAt;
         float ghostUntil;
         Vector3 targetPos;
         Quaternion targetRot = Quaternion.identity;
@@ -64,13 +65,52 @@ namespace ArtOfRallyMultijugador
             rc.body.interpolation = RigidbodyInterpolation.Interpolate;
             rc.body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             rc.SetCollisions(collisions);
+            rc.AddHeadlight();
             rc.targetPos = pos;
             rc.targetRot = rot;
             return rc;
         }
 
+        /// <summary>
+        /// Faros que iluminan, como los del coche local (HeadlightManager.Init): de noche, con lluvia
+        /// o con niebla, con las mismas intensidades.
+        /// </summary>
+        static void SetVolumetric(Behaviour v, float intensity)
+        {
+            if (!v) return;
+            var t = v.GetType();
+            var f = t.GetField("Intensity");
+            if (f != null) { f.SetValue(v, intensity); return; }
+            t.GetProperty("Intensity")?.SetValue(v, intensity);
+        }
+
+        void AddHeadlight()
+        {
+            try
+            {
+                var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
+                if (stage == null || !headlightAt) return;
+                var weather = stage.Weather;
+                bool on = weather == ConditionTypes.Weather.Night || weather == ConditionTypes.Weather.Rain || weather == ConditionTypes.Weather.Fog;
+                if (!on) return;
+                var light = CarEffectPrefabSpawner.InstantiateLight("HeadLightStock", headlightAt);
+                if (!light) return;
+                // El haz volumétrico (HxVolumetricLight está en un ensamblado que el mod no referencia).
+                var volumetric = light.GetComponent("HxVolumetricLight") as Behaviour;
+                light.enabled = true;
+                if (volumetric) volumetric.enabled = true;
+                if (stage.Area == AreaManager.Areas.NORWAY) light.intensity = 2.2f;
+                if (weather == ConditionTypes.Weather.Rain) { light.intensity = 1.7f; SetVolumetric(volumetric, 0.09f); }
+                if (weather == ConditionTypes.Weather.Fog) { light.intensity = 0.4f; SetVolumetric(volumetric, 0.09f); }
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Faros del coche remoto: " + e.Message); }
+        }
+
         void Strip()
         {
+            // Dónde van los faros (lo usa un script del coche que se quita a continuación).
+            headlightAt = Root.GetComponentInChildren<HeadlightManager>(true)?.HeadlightPosition;
+
             // Datos de las ruedas para animarlas.
             foreach (var w in Root.GetComponentsInChildren<Wheel>(true))
                 if (w.modelTransform) wheels.Add((w.modelTransform, w.maxSteeringAngle, Mathf.Max(0.2f, w.radius)));
