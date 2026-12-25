@@ -72,7 +72,10 @@ namespace ArtOfRallyMultijugador
         {
             if (!InMpStage || gridShownAt < 0f || gridStarted) return;
             if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
-            if (!gridScreen || !gridScreen.InStack || now < nextGridRefresh) return;
+            if (!gridScreen || !gridScreen.InStack) { RestoreGridCamera(); return; }
+            try { TickGridCamera(); }
+            catch (System.Exception e) { LogOnce("Cámara de la parrilla: " + e); }
+            if (now < nextGridRefresh) return;
             nextGridRefresh = now + 0.25f;
             RefreshGridScreen();
         }
@@ -156,6 +159,7 @@ namespace ArtOfRallyMultijugador
         void StartFromGrid()
         {
             gridStarted = true;
+            RestoreGridCamera(); // la salida y la carrera, con tu coche
             try
             {
                 if (gridScreen) gridScreen.Panel.IsBasePanel = false;
