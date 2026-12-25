@@ -110,7 +110,7 @@ namespace ArtOfRallyMultijugador
         // ------------------------------------------------------------ sala
 
         KitScreen roomScreen;
-        Text roomHost, roomPlayersHeader, roomFriendsHeader, roomStatus;
+        Text roomPlayersHeader, roomFriendsHeader, roomStatus;
         KitList roomPlayers, roomFriends;
         KitButton roomStart, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
@@ -128,8 +128,6 @@ namespace ArtOfRallyMultijugador
             var col = s.Column;
             const float leftW = 700f;
 
-            roomHost = Line(col, Kit.TextKind.Header, "", leftW, 40f);
-            KitScreen.Space(col, 20f);
             roomPlayersHeader = Line(col, Kit.TextKind.Header, "", leftW, 40f);
             roomPlayers = KitList.Create(col, "Pilotos", leftW, MaxPlayers);
             KitScreen.Space(col, 10f);
@@ -173,7 +171,8 @@ namespace ArtOfRallyMultijugador
             var owner = Owner;
             var me = Me;
 
-            roomHost.text = host ? "tu sala" : "sala de " + Trim(NameOf(owner), 24);
+            // El anfitrión sabe que es la suya; los invitados ven de quién es en el título.
+            roomScreen.Title.text = host ? "sala" : "sala de " + Trim(NameOf(owner), 24);
             roomPlayersHeader.text = "pilotos   " + members.Count + "/" + MaxPlayers;
 
             // Pilotos
