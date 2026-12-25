@@ -29,7 +29,7 @@ namespace ArtOfRallyMultijugador
             foreach (var p in Peers.Values)
             {
                 // Quien abandona desaparece (no queda como obstáculo en la parrilla o en el tramo).
-                bool wanted = p.RaceId == Plan.RaceId && p.Buffer.Count > 0 && p.Phase >= Phase.PreStage && p.Phase != Phase.Dnf
+                bool wanted = p.RaceId == Plan.RaceId && p.Buffer.Count > 0 && p.Phase >= Phase.Loading && p.Phase != Phase.Dnf
                               && !string.IsNullOrEmpty(p.CarPrefab) && now - p.LastSeen < 5f;
                 if (!wanted)
                 {

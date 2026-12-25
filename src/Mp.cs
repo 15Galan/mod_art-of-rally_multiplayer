@@ -379,7 +379,7 @@ namespace ArtOfRallyMultijugador
             LocalProgress = Track.Update(pm.PlayerObject.transform.position);
             if (LocalPhase == Phase.Finished) LocalProgress = 1f;
 
-            if (InRoom && now >= nextSnap && LocalPhase >= Phase.PreStage)
+            if (InRoom && now >= nextSnap && LocalPhase >= Phase.Loading)
             {
                 nextSnap = now + SnapInterval;
                 var body = pm.playerRigidBody;
@@ -408,7 +408,7 @@ namespace ArtOfRallyMultijugador
             Phase before = LocalPhase;
             switch (em.status)
             {
-                case EventStatusEnums.EventStatus.INTRO_CINEMATIC:
+                // En la introducción aún no se está en la parrilla (cuenta como llegando).
                 case EventStatusEnums.EventStatus.IN_PRE_STAGE_SCREEN:
                     if (LocalPhase < Phase.PreStage || LocalPhase == Phase.Racing) LocalPhase = Phase.PreStage;
                     break;

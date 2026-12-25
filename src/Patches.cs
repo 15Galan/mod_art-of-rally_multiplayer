@@ -135,16 +135,19 @@ namespace ArtOfRallyMultijugador
         }
     }
 
-    /// <summary>En multijugador, la parrilla del mod sustituye a la introducción del tramo.</summary>
-    [HarmonyPatch(typeof(StageIntroCinematic), nameof(StageIntroCinematic.BeginCinematic))]
-    internal static class GridIntroPatch
+    /// <summary>
+    /// En multijugador, al acabar (o saltar) la introducción se abre la parrilla del mod en lugar de
+    /// la pantalla previa del juego.
+    /// </summary>
+    [HarmonyPatch(typeof(PanelManager), nameof(PanelManager.AddPanelClearHistory))]
+    internal static class GridScreenPatch
     {
-        static bool Prefix(StageIntroCinematic __instance)
+        static bool Prefix(Panel panel)
         {
             var mp = Mp.I;
-            if (mp == null || !mp.InMpStage) return true;
-            mp.OnStageIntro(__instance);
-            return false;
+            if (mp == null || !mp.InMpStage || !Mp.IsPreStagePanel(panel)) return true;
+            try { mp.ShowGridScreen(); return false; }
+            catch (Exception e) { Plugin.Log.LogError("Parrilla: " + e); return true; }
         }
     }
 }
