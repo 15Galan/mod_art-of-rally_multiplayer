@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ArtOfRallyMultijugador.Ui;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ArtOfRallyMultijugador
@@ -16,6 +17,8 @@ namespace ArtOfRallyMultijugador
         Text resultsHeading, resultsSub, resultsNote;
         readonly List<KitRow> resultsRows = new List<KitRow>();
         KitButton resultsAgain, resultsBack;
+        KitSelector specFollow, specCamera;
+        string specOptionsKey;
         bool againAfterMenu;        // (anfitrión) al llegar al menú, a las condiciones
         float nextResultsRefresh;
         string resultsNavKey;
@@ -60,6 +63,12 @@ namespace ArtOfRallyMultijugador
             }
             KitScreen.Space(col, 24f);
             resultsNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
+            specFollow = KitSelector.Create(col, "siguiendo", null, 0, i =>
+            {
+                SpecFollowLeader = i == 0;
+                if (i > 0 && i <= SpecIds.Count) SpecTarget = SpecIds[i - 1];
+            });
+            specCamera = KitSelector.Create(col, "cámara", new[] { "automática", "helicóptero" }, 0, i => SetSpecHeliOnly(i == 1));
             resultsAgain = KitButton.Create(col, "otra carrera", HostAgain);
             resultsBack = KitButton.Create(col, "volver a la sala", LeaveToRoom);
             resultsScreen = s;
@@ -146,14 +155,58 @@ namespace ArtOfRallyMultijugador
                 : closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s."
                 : "Esperando a los demás…";
 
+            RefreshSpecSelectors();
             resultsAgain.gameObject.SetActive(IsHost);
             resultsAgain.SetEnabled(RaceOver);
             resultsBack.SetEnabled(!IsHost || RaceOver);
-            var items = new List<Selectable> { resultsAgain, resultsBack };
-            string key = IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
-            if (key == resultsNavKey) return;
-            resultsNavKey = key;
-            KitScreen.LinkVertical(items);
+            var items = new List<Selectable>();
+            if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
+            items.Add(resultsAgain);
+            items.Add(resultsBack);
+            string key = Spectating + "|" + IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
+            if (key != resultsNavKey)
+            {
+                resultsNavKey = key;
+                KitScreen.LinkVertical(items);
+            }
+            KeepResultsSelection(items);
+        }
+
+        /// <summary>
+        /// Siempre hay algo elegido: al desactivarse un botón (el anfitrión antes del cierre) o
+        /// desaparecer un selector se suelta la selección, y sin ella no se podría hacer nada.
+        /// </summary>
+        void KeepResultsSelection(List<Selectable> items)
+        {
+            var es = EventSystem.current;
+            if (!es || !resultsScreen.IsTop) return;
+            var sel = es.currentSelectedGameObject;
+            Selectable first = null;
+            foreach (var s in items)
+            {
+                if (!s || !s.gameObject.activeInHierarchy || !s.IsInteractable()) continue;
+                if (s.gameObject == sel) return;
+                if (!first) first = s;
+            }
+            if (first) es.SetSelectedGameObject(first.gameObject);
+        }
+
+        /// <summary>«siguiendo» y «cámara»: solo mientras se mira a alguien que sigue en el tramo.</summary>
+        void RefreshSpecSelectors()
+        {
+            bool show = Spectating;
+            specFollow.gameObject.SetActive(show);
+            specCamera.gameObject.SetActive(show);
+            if (!show) return;
+            var names = new List<string> { "primero" + (SpecFollowLeader ? "  ·  " + NameOf(SpecTarget) : "") };
+            foreach (var id in SpecIds) names.Add(NameOf(id));
+            string key = string.Join("|", names) + "#" + SpecFollowLeader + SpecTarget.m_SteamID;
+            if (key != specOptionsKey)
+            {
+                specOptionsKey = key;
+                specFollow.SetOptions(names, SpecFollowLeader ? 0 : SpecIds.IndexOf(SpecTarget) + 1);
+            }
+            specCamera.SetIndex(SpecHeliOnly ? 1 : 0);
         }
     }
 }

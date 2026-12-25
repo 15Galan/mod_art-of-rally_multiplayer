@@ -196,6 +196,23 @@ namespace ArtOfRallyMultijugador
         }
     }
 
+    /// <summary>
+    /// Al abandonar o quedarse fuera de tiempo, el mod termina tu tramo como un daño terminal: la
+    /// animación final dice entonces «abandono» o «fuera de tiempo» en lugar de «daño terminal».
+    /// </summary>
+    [HarmonyPatch(typeof(HudManager), nameof(HudManager.OnStageOver))]
+    internal static class EndTitlePatch
+    {
+        static void Postfix(HudManager __instance)
+        {
+            var mp = Mp.I;
+            if (mp == null || mp.EndTitle == null) return;
+            try { if (mp.InMpStage && __instance.TimeText) __instance.TimeText.text = mp.EndTitle; }
+            catch (Exception e) { Plugin.Log.LogError("Título del final: " + e); }
+            mp.EndTitle = null;
+        }
+    }
+
     /// <summary>Menú de pausa multijugador, en cuanto el juego ha preparado el suyo.</summary>
     [HarmonyPatch(typeof(PauseScreen), "Start")]
     internal static class PauseScreenPatch
@@ -204,6 +221,32 @@ namespace ArtOfRallyMultijugador
         {
             try { Mp.I?.PatchPauseScreen(__instance); }
             catch (Exception e) { Plugin.Log.LogError("Pausa: " + e); }
+        }
+    }
+
+    /// <summary>
+    /// Al terminar, el juego reproduce tu carrera de fondo con sus cámaras: en multijugador tu
+    /// coche aparecería otra vez en el tramo junto a los demás y sus cámaras quitarían el sitio a
+    /// las del espectador. Se pasa al estado «terminado» del juego: tu coche queda quieto donde
+    /// terminaste (en «repetición» el juego lo seguiría moviendo) y el tiempo vuelve a ir normal
+    /// (la animación de meta lo deja a cámara lenta y es la repetición la que lo restablece).
+    /// </summary>
+    [HarmonyPatch(typeof(ReplayManager), nameof(ReplayManager.StartReplay))]
+    internal static class NoReplayPatch
+    {
+        static bool Prefix(bool isResuming)
+        {
+            if (isResuming || Mp.I == null || !Mp.I.InMpStage) return true;
+            try
+            {
+                GameEntryPoint.EventManager.status = EventStatusEnums.EventStatus.FINISHED;
+                Time.timeScale = 1f;
+                GameEntryPoint.EventManager.hudManager.HideReplayHud();
+                ControlSchemeManager.EnableUIMap(enabled: true);
+                Plugin.Log.LogInfo("Carrera multijugador: sin repetición de fondo.");
+                return false;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Repetición: " + e); return true; }
         }
     }
 

@@ -105,6 +105,12 @@ namespace ArtOfRallyMultijugador
             try { TickResults(now); }
             catch (Exception e) { LogOnce("Resultados: " + e); }
 
+            try { TickParked(); }
+            catch (Exception e) { LogOnce("Coche aparcado: " + e); }
+
+            try { TickSpectator(now); }
+            catch (Exception e) { LogOnce("Espectador: " + e); }
+
             try { TickBots(now); }
             catch (Exception e) { LogOnce("Pilotos de prueba: " + e); }
         }
