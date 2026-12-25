@@ -26,7 +26,8 @@ Para compilar e instalar solo en tu juego: `nix develop path:. -c dotnet build -
 | Garaje: coche, librea y datos del coche, escena 3D con los coches de todos, «listo» y cuenta atrás de 30 s | `src/Mp.GarageScreen.cs`, `src/Mp.Garage.cs`, `src/Mp.GarageLineup.cs`, `src/Ui/KitCarSpecs.cs` |
 | Parrilla: en lugar de la previa del tramo, tras la introducción; salida automática (5 s / máx. 30 s) | `src/Mp.GridScreen.cs` |
 | Cierre de la carrera (60 s desde el primero en meta) y resultados en lugar del fin de tramo, con «otra carrera» y «volver a la sala» | `src/Mp.RaceEnd.cs`, `src/Mp.ResultsScreen.cs` |
-| Menú de pausa: no detiene la carrera; «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
+| Menú de pausa: no detiene la carrera; «abandonar y espectar» y «abandonar y salir» en lugar de reiniciar, salir y modo foto | `src/Mp.Pause.cs` |
+| Modo espectador: cámaras de la repetición (automática o helicóptero) siguiendo a quien sigue en el tramo | `src/Mp.Spectator.cs` |
 | Avisos y HUD de carrera (IMGUI con la fuente del juego) | `src/Mp.Gui.cs` |
 | Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera | `src/Mp.cs` |
 | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado | `src/RemoteCar.cs`, `src/Mp.Remote.cs` |
@@ -75,7 +76,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/parrilla-salida` | unida | Parrilla tras la introducción con salida automática, abandonar en la pausa, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | unida | La pausa no detiene la carrera; sin reiniciar ni modo foto; «abandonar y salir» a la sala. |
 | `feat/pantalla-resultados` | unida | Cierre 60 s después del primero en meta; clasificación en directo, «otra carrera» y «volver a la sala». |
-| `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
+| `feat/modo-espectador` | en prueba | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
 | `feat/unirse-en-carrera` | pendiente | Quien entra durante una carrera la ve como espectador y se une a la siguiente. |
 
 #### Ideas para más adelante
