@@ -173,15 +173,7 @@ namespace ArtOfRallyMultijugador
                 return null;
             }
             var st = rd.StageList[0];
-            var grid = new List<ulong>();
-            foreach (var m in Members()) grid.Add(m.m_SteamID);
-            // Orden de parrilla aleatorio
-            for (int i = grid.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (grid[i], grid[j]) = (grid[j], grid[i]);
-            }
-            return new RacePlan
+            var p = new RacePlan
             {
                 RaceId = setupRaceId != 0 ? setupRaceId : UnityEngine.Random.Range(1, int.MaxValue),
                 Area = (int)rd.CurrentArea,
@@ -191,8 +183,24 @@ namespace ArtOfRallyMultijugador
                 Weather = (int)st.Weather,
                 CarClass = (int)GameModeManager.GetSeasonDataCurrentGameMode().CarClass,
                 Collisions = Collisions,
-                Grid = grid,
+                Grid = ShuffledGrid(),
             };
+            // Lo que salió del sorteo de condiciones sigue siendo secreto.
+            if (Plan != null && Plan.RaceId == p.RaceId) p.Secret = Plan.Secret;
+            return p;
+        }
+
+        /// <summary>Pilotos de la sala en orden de parrilla aleatorio.</summary>
+        List<ulong> ShuffledGrid()
+        {
+            var grid = new List<ulong>();
+            foreach (var m in Members()) grid.Add(m.m_SteamID);
+            for (int i = grid.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (grid[i], grid[j]) = (grid[j], grid[i]);
+            }
+            return grid;
         }
 
         /// <summary>El anfitrión ha confirmado tramo/clima/categoría en el menú de contrarreloj.</summary>
@@ -211,6 +219,8 @@ namespace ArtOfRallyMultijugador
             if (p == null) return;
             // Conserva el orden de parrilla si ya se había sorteado
             if (Plan != null && Plan.RaceId == p.RaceId && Plan.Grid.Count == p.Grid.Count) p.Grid = Plan.Grid;
+            // El plan ya enviado desde la pantalla de condiciones: no hace falta repetirlo.
+            if (p.SameRace(Plan)) { LocalPhase = Phase.Garage; SendStateNow(); return; }
             Plan = p;
             LocalPhase = Phase.Garage;
             Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);

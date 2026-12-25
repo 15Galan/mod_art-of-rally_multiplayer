@@ -83,7 +83,7 @@ namespace ArtOfRallyMultijugador
                 && (idle || top == panels.TimeAttackPanel))
             {
                 pendingApply = false;
-                StartCoroutine(GuestApplyPlan(Plan));
+                StartCoroutine(ApplyPlan(Plan));
             }
         }
 
@@ -219,8 +219,8 @@ namespace ArtOfRallyMultijugador
             panels.AddPanelAddToHistory(panels.TimeAttackPanel);
         }
 
-        /// <summary>Invitado: selecciona el tramo del anfitrión y pasa al garaje.</summary>
-        IEnumerator GuestApplyPlan(RacePlan plan)
+        /// <summary>Selecciona el tramo del plan en la contrarreloj y pasa al garaje.</summary>
+        IEnumerator ApplyPlan(RacePlan plan)
         {
             applying = true;
             try

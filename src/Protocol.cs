@@ -47,11 +47,15 @@ namespace ArtOfRallyMultijugador
         public int CarClass;
         public bool Collisions = true;
         public List<ulong> Grid = new List<ulong>();
+        /// <summary>Qué salió del sorteo (no se muestra a los invitados hasta cargar el tramo).</summary>
+        public byte Secret;
+        public const byte SecretStage = 1, SecretWeather = 2;
 
         public void Write(BinaryWriter w)
         {
             w.Write(RaceId); w.Write(Area); w.Write(Scene); w.Write(Forward);
             w.Write(StageName ?? ""); w.Write(Weather); w.Write(CarClass); w.Write(Collisions);
+            w.Write(Secret);
             w.Write((byte)Grid.Count);
             foreach (var id in Grid) w.Write(id);
         }
@@ -62,6 +66,7 @@ namespace ArtOfRallyMultijugador
             {
                 RaceId = r.ReadInt32(), Area = r.ReadInt32(), Scene = r.ReadInt32(), Forward = r.ReadBoolean(),
                 StageName = r.ReadString(), Weather = r.ReadInt32(), CarClass = r.ReadInt32(), Collisions = r.ReadBoolean(),
+                Secret = r.ReadByte(),
             };
             int n = r.ReadByte();
             for (int i = 0; i < n; i++) p.Grid.Add(r.ReadUInt64());
@@ -69,6 +74,10 @@ namespace ArtOfRallyMultijugador
         }
 
         public int SlotOf(ulong id) => Grid.IndexOf(id);
+
+        /// <summary>Mismo tramo, clima y categoría.</summary>
+        public bool SameRace(RacePlan o) => o != null && RaceId == o.RaceId && Area == o.Area && Scene == o.Scene
+            && Forward == o.Forward && Weather == o.Weather && CarClass == o.CarClass && Collisions == o.Collisions;
     }
 
     /// <summary>Estado del coche de un piloto en un instante.</summary>
