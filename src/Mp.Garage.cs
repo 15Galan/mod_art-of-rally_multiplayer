@@ -12,7 +12,7 @@ namespace ArtOfRallyMultijugador
         /// <summary>El piloto local ha marcado «listo».</summary>
         internal bool GarageReady;
 
-        const float LaunchDelay = 3f;
+        const float LaunchDelay = 1.5f; // para que se vea el último «listo» antes de cargar
         float launchAt = -1f;      // (anfitrión) momento de la salida; -1 = sin cuenta atrás
 
         /// <summary>Segundos que faltan para la salida (solo el anfitrión los conoce con precisión).</summary>

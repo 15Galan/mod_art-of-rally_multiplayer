@@ -35,7 +35,7 @@ namespace ArtOfRallyMultijugador
             garageLivery = KitSelector.Create(col, "librea", null, 0, SelectGarageLivery);
             garageNote = Line(col, Kit.TextKind.Info, "", w, 50f);
             KitScreen.Space(col, 10f);
-            garageReady = KitButton.Create(col, "listo", () => SetGarageReady(!GarageReady));
+            garageReady = KitButton.Create(col, "listo", () => { if (!GarageReady) SetGarageReady(true); });
             garageLaunch = KitButton.Create(col, "salir ya", HostLaunch);
             garageBack = KitButton.Create(col, "volver a la sala", () => garageScreen.Close());
             KitScreen.Space(col, 30f);
@@ -157,8 +157,8 @@ namespace ArtOfRallyMultijugador
 
             garageInfo.text = PlanSummary(Plan);
             garageCar.ReadOnly = garageLivery.ReadOnly = GarageReady;
-            garageReady.Text = GarageReady ? "cambiar coche" : "listo";
-            garageReady.SetEnabled(unlocked);
+            // «listo» es definitivo: el garaje dura unos segundos y se sale en cuanto lo están todos.
+            garageReady.SetEnabled(unlocked && !GarageReady);
             garageLaunch.gameObject.SetActive(host);
             garageLaunch.SetEnabled(GarageReady);
 
