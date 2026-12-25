@@ -29,13 +29,16 @@ namespace ArtOfRallyMultijugador
             if (garageScreen) return;
             var s = KitScreen.Create("Multijugador Garaje", "garaje");
             var col = s.Column;
-            const float w = 700f;
+            const float w = 560f;   // tercio izquierdo de la pantalla
+            const float valueX = 470f; // valores más cerca de las etiquetas que en la contrarreloj (620)
             garageInfo = Line(col, Kit.TextKind.Info, "", 1000f, 40f);
             KitScreen.Space(col, 20f);
             garageCar = KitSelector.Create(col, "coche", null, 0, SelectGarageCar);
             garageLivery = KitSelector.Create(col, "librea", null, 0, SelectGarageLivery);
+            garageCar.SetValueColumn(valueX, w);
+            garageLivery.SetValueColumn(valueX, w);
             KitScreen.Space(col, 30f);
-            garageSpecs = KitCarSpecs.Create(col, w, 620f);
+            garageSpecs = KitCarSpecs.Create(col, w, valueX);
             garageNote = Line(col, Kit.TextKind.Info, "", w, 40f);
             garageReady = KitButton.Create(col, "listo", () => { if (!GarageReady) SetGarageReady(true); });
             garageBack = KitButton.Create(col, "volver a la sala", () => garageScreen.Close());
@@ -125,24 +128,30 @@ namespace ArtOfRallyMultijugador
             SendStateNow();
         }
 
-        /// <summary>Los demás pilotos en columnas a lo ancho de la parte baja: nombre y, debajo, coche y estado.</summary>
+        /// <summary>
+        /// Los demás pilotos bajo la escena, a la altura de los botones: una rejilla de 3 columnas de
+        /// ancho fijo (2 filas como mucho) con el nombre y, debajo, coche y estado.
+        /// </summary>
         void BuildGarageColumns(Transform screen)
         {
             var strip = new GameObject("Pilotos garaje", typeof(RectTransform));
             var rt = (RectTransform)strip.transform;
             rt.SetParent(screen, false);
-            rt.anchorMin = new Vector2(0f, 0f);
+            // Dos tercios derechos (desde el 40 % del ancho, donde empieza la escena).
+            rt.anchorMin = new Vector2(0.4f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.offsetMin = new Vector2(145f, 100f);
-            rt.offsetMax = new Vector2(-145f, 190f);
-            var h = strip.AddComponent<HorizontalLayoutGroup>();
-            h.childControlWidth = h.childControlHeight = true;
-            h.childForceExpandWidth = h.childForceExpandHeight = true;
-            h.spacing = 40f;
-            garageNames = new Text[MaxPlayers];
-            garageDetails = new Text[MaxPlayers];
-            for (int i = 0; i < MaxPlayers; i++)
+            rt.offsetMin = new Vector2(0f, 170f);
+            rt.offsetMax = new Vector2(-145f, 320f);
+            var g = strip.AddComponent<GridLayoutGroup>();
+            g.cellSize = new Vector2(315f, 66f);
+            g.spacing = new Vector2(30f, 14f);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 3;
+            g.childAlignment = TextAnchor.UpperLeft;
+            garageNames = new Text[MaxPlayers - 1];
+            garageDetails = new Text[MaxPlayers - 1];
+            for (int i = 0; i < garageNames.Length; i++)
             {
                 var col = new GameObject("Piloto " + (i + 1), typeof(RectTransform));
                 col.transform.SetParent(strip.transform, false);
@@ -168,8 +177,7 @@ namespace ArtOfRallyMultijugador
 
         void UpdateGarageColumns()
         {
-            // Solo los demás (lo tuyo ya está en tus selectores), en el orden de la sala: la etiqueta
-            // encima de cada coche dice de quién es.
+            // Solo los demás (lo tuyo ya está en tus selectores), en el orden de la sala, como sus plazas.
             var others = Members();
             others.RemoveAll(m => m == Me);
 
@@ -188,7 +196,7 @@ namespace ArtOfRallyMultijugador
                 }
                 else { carName = null; state = "conectando…"; }
 
-                float width = name.rectTransform.rect.width;
+                const float width = 315f; // ancho fijo de la columna
                 name.text = KitRow.Fit(name, NameOf(m), width);
                 detail.text = KitRow.Fit(detail, string.IsNullOrEmpty(carName) ? state : carName + "  ·  " + state, width);
             }

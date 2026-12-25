@@ -249,12 +249,12 @@ namespace ArtOfRallyMultijugador
 
             float halfH = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float halfW = halfH * cam.aspect;
-            // La escena ocupa el 60 % de la pantalla (los dos tercios derechos, con margen).
-            float dist = width / (0.6f * 2f * halfW);
+            // La escena ocupa del 40 % al 96 % del ancho: los dos tercios derechos, sin tapar tus opciones.
+            float dist = width / (0.56f * 2f * halfW);
             float visibleW = 2f * dist * halfW, visibleH = 2f * dist * halfH;
             // Mover la cámara a la izquierda y abajo lleva la escena a la derecha y arriba:
-            // centro de la escena en x = 2/3 y algo por encima de la mitad de la pantalla.
-            Vector3 pos = centre - fwd * dist - right * (visibleW * (2f / 3f - 0.5f)) - up * (visibleH * 0.06f);
+            // centro de la escena en x = 0,68 y algo por encima de la mitad de la pantalla.
+            Vector3 pos = centre - fwd * dist - right * (visibleW * (0.68f - 0.5f)) - up * (visibleH * 0.06f);
 
             if (lineupMove != null) StopCoroutine(lineupMove);
             lineupMove = StartCoroutine(MoveCamera(cam.transform, pos, rot, 0.8f));
