@@ -141,6 +141,13 @@ namespace ArtOfRallyMultijugador.Ui
 
         internal static Color Selected => ColorsConstants.HueColourValue(ColorsConstants.HueColorNames.Selected_Color);
         internal static Color Deselected => ColorsConstants.HueColourValue(ColorsConstants.HueColorNames.DeSelected_Color);
-        internal static Color Disabled => ColorsConstants.HueColourValue(ColorsConstants.HueColorNames.Disabled_Color);
+        /// <summary>
+        /// Opción no disponible. En el tema claro, el del juego (negro al 50 %). En el oscuro el del juego
+        /// es blanco al 50 %, que sobre el fondo azulado apenas se distingue: se usa el gris opaco #808080
+        /// de la paleta oscura del juego.
+        /// </summary>
+        internal static Color Disabled => PlayerPrefs.GetInt("SETTINGS_DARK_MODE") == 1
+            ? ColorsConstants.HueColourValue(ColorsConstants.HueColorNames.Repair_Blips_DeSelected)
+            : ColorsConstants.HueColourValue(ColorsConstants.HueColorNames.Disabled_Color);
     }
 }
