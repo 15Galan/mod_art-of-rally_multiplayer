@@ -75,5 +75,46 @@ namespace ArtOfRallyMultijugador
             });
             return list;
         }
+
+        /// <summary>Columna derecha de la sala: la carrera en marcha en lugar de los amigos.</summary>
+        void RefreshLiveRace()
+        {
+            bool live = LiveRace != null;
+            roomFriendsHeader.gameObject.SetActive(!live);
+            roomFriends.gameObject.SetActive(!live);
+            liveHeader.gameObject.SetActive(live);
+            liveSub.gameObject.SetActive(live);
+            liveNote.gameObject.SetActive(live);
+            var standings = live ? LiveStandings() : null;
+            for (int i = 0; i < liveRows.Count; i++) liveRows[i].gameObject.SetActive(live && i < standings.Count);
+            if (!live) return;
+
+            var sub = new List<string>
+            {
+                AreaManager.GetAreaStringLocalized((AreaManager.Areas)LiveRace.Area),
+                LiveRace.StageName.ToLower(),
+                Location.GetWeatherString((ConditionTypes.Weather)LiveRace.Weather).ToLower(),
+            };
+            liveSub.text = string.Join("  ·  ", sub);
+
+            int leaderMs = standings.Count > 0 && standings[0].phase == Phase.Finished ? standings[0].ms : -1;
+            for (int i = 0; i < standings.Count; i++)
+            {
+                var s = standings[i];
+                string state, extra = null;
+                if (s.phase == Phase.Finished)
+                {
+                    state = FormatTime(s.ms);
+                    if (leaderMs >= 0 && i > 0) extra = "+" + FormatTime(s.ms - leaderMs);
+                }
+                else if (s.phase == Phase.Dnf) state = "sin terminar";
+                else if (s.phase == Phase.Racing) { state = "en carrera"; extra = Mathf.RoundToInt(s.progress * 100f) + " %"; }
+                else if (s.phase >= Phase.Loading) state = "en la salida";
+                else state = "en la sala";
+                var row = liveRows[i];
+                row.Highlight = s.id == Me;
+                row.Set(s.phase == Phase.Finished ? (i + 1).ToString() : "–", Trim(NameOf(s.id), 24), state, extra);
+            }
+        }
     }
 }
