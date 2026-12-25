@@ -7,11 +7,11 @@ using UnityEngine.Playables;
 namespace ArtOfRallyMultijugador
 {
     /// <summary>
-    /// Modo espectador: con tu carrera terminada y los resultados abiertos, la cámara sigue en
-    /// directo a quien siga en el tramo con las cámaras de la repetición del juego, en su modo
-    /// automático (helicóptero, fijas y travelling, cambiando de plano cada pocos segundos) o solo
+    /// Modo espectador: con tu carrera terminada y los resultados abiertos, las cámaras de la
+    /// repetición del juego siguen en directo a quien siga en el tramo, en su modo automático
+    /// (helicóptero, fijas y travelling, cambiando de plano cada pocos segundos) o solo
     /// helicóptero. Al llegar o abandonar el piloto seguido pasa al siguiente; sin nadie en el
-    /// tramo, vuelve la cámara del juego alrededor de tu coche.
+    /// tramo, enfocan tu coche. En multijugador no hay repetición de fondo (ver NoReplayPatch).
     /// </summary>
     public sealed partial class Mp
     {
@@ -23,36 +23,48 @@ namespace ArtOfRallyMultijugador
         int specDropLookAtFrame = -1;
         float specFarClip = -1f, specFov = -1f;
         Camera specMain;            // cámara a la que se le restauran (no la del menú si se sale)
+        bool specActive;            // las cámaras del mod están en uso (a otro piloto o a tu coche)
 
         /// <summary>Pilotos que se pueden seguir (en el tramo), en orden de parrilla.</summary>
         internal readonly List<CSteamID> SpecIds = new List<CSteamID>();
         internal CSteamID SpecTarget;
         internal bool SpecFollowLeader = true; // «primero»: siempre a quien va en cabeza
         const float LeaderMargin = 3f;        // metros de ventaja para cambiar de líder (evita saltos en un empate)
+        /// <summary>Se está mirando a otro piloto (no a tu coche).</summary>
         internal bool Spectating;
         internal bool SpecHeliOnly;
 
         void TickSpectator(float now)
         {
             bool want = InMpStage && ResultsScreenOpen && LocalPhase >= Phase.Finished;
-            if (want) RefreshSpecIds();
-            if (!want || SpecIds.Count == 0) { if (Spectating) StopSpectating(); return; }
-            if (SpecFollowLeader) SpecTarget = LeaderWithMargin();
-            else if (!SpecIds.Contains(SpecTarget)) SpecTarget = LeaderAmong(SpecIds);
-            var target = SpecTransform(SpecTarget);
+            if (!want) { if (specActive) StopSpectating(); return; }
+            RefreshSpecIds();
+            Transform target;
+            bool others = SpecIds.Count > 0;
+            if (others)
+            {
+                if (SpecFollowLeader) SpecTarget = LeaderWithMargin();
+                else if (!SpecIds.Contains(SpecTarget)) SpecTarget = LeaderAmong(SpecIds);
+                target = SpecTransform(SpecTarget);
+            }
+            else target = ExistingEventManager()?.playerManager?.PlayerObject?.transform;
             if (!target) return;
-            if (!Spectating)
+            if (others != Spectating)
+            {
+                Spectating = others;
+                Plugin.Log.LogInfo(others ? "Espectador: siguiendo a " + NameOf(SpecTarget) + "." : "Espectador: nadie en el tramo, a tu coche.");
+            }
+            if (!specActive)
             {
                 if (!FindReplayCameras()) return;
-                Spectating = true;
-                Plugin.Log.LogInfo("Espectador: siguiendo a " + NameOf(SpecTarget) + ".");
+                specActive = true;
                 SetSpecLive(PickSpecCamera(), target);
             }
             else if (!specLive) SetSpecLive(PickSpecCamera(), target);
             else if (target != specLiveTarget)
             {
                 // Con «primero», el cambio de líder no cambia de plano: la misma cámara mira al nuevo.
-                if (SpecFollowLeader) RetargetSpec(target);
+                if (SpecFollowLeader && others && IsRemoteCar(specLiveTarget)) RetargetSpec(target);
                 else SetSpecLive(PickSpecCamera(), target);
             }
             else if (!SpecHeliOnly && now >= specSwitchAt) SetSpecLive(PickSpecCamera(), target);
@@ -64,11 +76,13 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        static bool IsRemoteCar(Transform t) => t && t.GetComponentInParent<RemoteCarTag>() != null;
+
         /// <summary>Cambia de modo de cámara (automática o helicóptero) con un plano nuevo.</summary>
         internal void SetSpecHeliOnly(bool heli)
         {
             SpecHeliOnly = heli;
-            if (Spectating && specLiveTarget) SetSpecLive(PickSpecCamera(), specLiveTarget);
+            if (specActive && specLiveTarget) SetSpecLive(PickSpecCamera(), specLiveTarget);
         }
 
         void RefreshSpecIds()
@@ -191,6 +205,7 @@ namespace ArtOfRallyMultijugador
         void StopSpectating()
         {
             Spectating = false;
+            specActive = false;
             specDropLookAtFrame = -1;
             var player = ExistingEventManager()?.playerManager?.PlayerObject;
             foreach (var kv in specPriorities)
@@ -204,7 +219,7 @@ namespace ArtOfRallyMultijugador
             specFarClip = specFov = -1f;
             specLive = null;
             specLiveTarget = null;
-            Plugin.Log.LogInfo("Espectador: vuelta a tu coche.");
+            Plugin.Log.LogInfo("Espectador: fuera.");
         }
     }
 }
