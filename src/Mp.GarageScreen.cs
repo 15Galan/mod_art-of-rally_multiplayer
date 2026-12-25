@@ -14,6 +14,7 @@ namespace ArtOfRallyMultijugador
         KitScreen garageScreen;
         Text garageInfo, garageNote;
         KitSelector garageCar, garageLivery;
+        KitCarSpecs garageSpecs;
         KitButton garageReady, garageLaunch, garageBack;
         Text[] garageNames, garageDetails;
         List<Car> garageCars = new List<Car>();
@@ -33,8 +34,9 @@ namespace ArtOfRallyMultijugador
             KitScreen.Space(col, 20f);
             garageCar = KitSelector.Create(col, "coche", null, 0, SelectGarageCar);
             garageLivery = KitSelector.Create(col, "librea", null, 0, SelectGarageLivery);
-            garageNote = Line(col, Kit.TextKind.Info, "", w, 50f);
-            KitScreen.Space(col, 10f);
+            KitScreen.Space(col, 30f);
+            garageSpecs = KitCarSpecs.Create(col, w, 620f);
+            garageNote = Line(col, Kit.TextKind.Info, "", w, 40f);
             garageReady = KitButton.Create(col, "listo", () => { if (!GarageReady) SetGarageReady(true); });
             garageLaunch = KitButton.Create(col, "salir ya", HostLaunch);
             garageBack = KitButton.Create(col, "volver a la sala", () => garageScreen.Close());
@@ -97,6 +99,7 @@ namespace ArtOfRallyMultijugador
             CarManager.SetChosenCar(index);
             try { CarChooser()?.ChangeCar(index); } catch { }
             var car = GameModeManager.GetSeasonDataCurrentGameMode().SelectedCar;
+            garageSpecs.Show(car);
             garageLiveries = LiveryManager.GetValidLiveries(car.prefabName) ?? new Livery[0];
             var names = new List<string>();
             foreach (var l in garageLiveries) names.Add((l.Name ?? "").ToLower());
