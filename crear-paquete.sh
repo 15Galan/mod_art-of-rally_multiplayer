@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila el mod y genera el ZIP para repartir: dist/art-of-rally-multijugador-<versión>.zip
+# Compila el mod y genera el ZIP para repartir: dist/art_of_rally_Mod-Multiplayer-vX.Y.Z.zip
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -9,7 +9,7 @@ nix develop "path:." -c dotnet build -c Release "$@"
 mkdir -p paquete/archivos/Multijugador dist
 cp bin/Release/ArtOfRallyMultijugador.dll paquete/archivos/Multijugador/
 
-NAME="art-of-rally-multijugador-$VERSION"
+NAME="art_of_rally_Mod-Multiplayer-v$VERSION"
 rm -rf "dist/$NAME" "dist/$NAME.zip"
 cp -r paquete "dist/$NAME"
 chmod +x "dist/$NAME/instalar-linux.sh" "dist/$NAME/archivos/BepInEx-linux/run_bepinex.sh"
