@@ -71,7 +71,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 | `feat/pantalla-sala` | unida | Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones. |
 | `feat/pantalla-condiciones` | unida | El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»); los demás lo ven en directo. |
 | `feat/pantalla-garaje` | unida | Cada piloto elige coche y librea y marca «listo»; el primero pone en marcha 30 s de cuenta atrás. |
-| `feat/parrilla-salida` | en prueba | Parrilla tras la introducción con salida automática, abandonar en la pausa, sin fantasmas ni clasificaciones online. |
+| `feat/parrilla-salida` | unida | Parrilla tras la introducción con salida automática, abandonar en la pausa, sin fantasmas ni clasificaciones online. |
 | `feat/pausa-multijugador` | pendiente | La pausa no detiene la carrera; sin reiniciar ni repeticiones; «abandonar» y «salir a la sala». |
 | `feat/pantalla-resultados` | pendiente | Clasificación final, «otra carrera» y «volver a la sala». |
 | `feat/modo-espectador` | pendiente | Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto. |
