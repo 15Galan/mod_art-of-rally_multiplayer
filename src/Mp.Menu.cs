@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
@@ -135,17 +136,23 @@ namespace ArtOfRallyMultiplayer
             if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); BuildGarageScreen(); }
             if (!entryButton)
             {
-                BuildEntry(anchor);
+                var column = anchor.transform.parent;
+                entryButton = CloneMenuButton(anchor, column, anchor.transform.GetSiblingIndex() + 1,
+                    "Multiplayer (Button)", "multijugador", OpenLobbyWindow);
+                LinkMenuColumn(column);
                 Plugin.Log.LogInfo("'multijugador' button added to the main menu.");
             }
         }
 
-        void BuildEntry(Selectable anchor)
+        /// <summary>
+        /// Copia un botón del menú del juego (mismo aspecto, sin su lógica ni su traducción
+        /// automática) y lo coloca en <paramref name="column"/>, en la posición dada.
+        /// </summary>
+        static CustomButton CloneMenuButton(Selectable source, Transform column, int siblingIndex,
+            string name, string label, UnityAction onClick)
         {
-            var source = (RectTransform)anchor.transform;
-            var parent = (RectTransform)source.parent;
-            var clone = Instantiate(source.gameObject, parent, false);
-            clone.name = "Multiplayer (Button)";
+            var clone = Instantiate(source.gameObject, column, false);
+            clone.name = name;
 
             // Fuera la lógica del botón original (y la traducción automática del texto).
             foreach (var c in clone.GetComponentsInChildren<Component>(true))
@@ -155,65 +162,41 @@ namespace ArtOfRallyMultiplayer
                     || c is Shadow) continue;
                 if (c is MonoBehaviour) DestroyImmediate(c);
             }
-            entryButton = clone.AddComponent<CustomButton>();
-            entryButton.transition = Selectable.Transition.None;
-            entryButton.onClick = new Button.ButtonClickedEvent();
-            entryButton.onClick.AddListener(OpenLobbyWindow);
+            var button = clone.AddComponent<CustomButton>();
+            button.transition = Selectable.Transition.None;
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(onClick);
 
             var text = clone.transform.Find("LabelText")?.GetComponent<Text>() ?? clone.GetComponentInChildren<Text>(true);
             if (text)
             {
-                var srcText = source.Find("LabelText")?.GetComponent<Text>() ?? source.GetComponentInChildren<Text>(true);
+                var srcText = source.transform.Find("LabelText")?.GetComponent<Text>() ?? source.GetComponentInChildren<Text>(true);
                 string sample = srcText ? srcText.text : "x";
-                text.text = sample == sample.ToUpperInvariant() && sample != sample.ToLowerInvariant() ? "MULTIJUGADOR" : "multijugador";
+                text.text = sample == sample.ToUpperInvariant() && sample != sample.ToLowerInvariant() ? label.ToUpperInvariant() : label;
                 if (srcText) text.color = srcText.color;
             }
 
-            var rect = (RectTransform)clone.transform;
-            rect.SetSiblingIndex(source.GetSiblingIndex() + 1);
-            var group = parent.GetComponent<LayoutGroup>();
-            bool horizontal = group is HorizontalLayoutGroup;
-            Selectable next = horizontal ? anchor.FindSelectableOnRight() : anchor.FindSelectableOnDown();
-            if (!(group && group.enabled))
-            {
-                // Sin layout automático: colocar debajo y desplazar el resto de botones.
-                float pitch = source.rect.height * 1.15f;
-                if (next && next.transform.parent == parent)
-                {
-                    float d = source.localPosition.y - next.transform.localPosition.y;
-                    if (d > 1f) pitch = d;
-                }
-                foreach (Transform child in parent)
-                {
-                    if (child == rect || child == source) continue;
-                    if (child.localPosition.y < source.localPosition.y - 1f) child.localPosition += Vector3.down * pitch;
-                }
-                rect.localPosition = source.localPosition + Vector3.down * pitch;
-            }
-            else LayoutRebuilder.ForceRebuildLayoutImmediate(parent);
+            clone.transform.SetSiblingIndex(siblingIndex);
+            var group = column.GetComponent<LayoutGroup>();
+            if (group && group.enabled) LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)column);
+            else Plugin.Log.LogWarning($"Menu column '{column.name}' has no layout: '{name}' may overlap other buttons.");
+            try { button.OnDeselect(null); } catch { }
+            return button;
+        }
 
-            // Navegación con mando / teclado.
-            var nav = new Navigation { mode = Navigation.Mode.Explicit };
-            var anchorNav = anchor.navigation;
-            if (anchorNav.mode == Navigation.Mode.Explicit)
+        /// <summary>
+        /// Navegación con mando y teclado de una columna del menú: arriba y abajo en el orden de
+        /// los botones, dando la vuelta como el menú del juego.
+        /// </summary>
+        static void LinkMenuColumn(Transform column)
+        {
+            var items = new List<Selectable>();
+            foreach (Transform child in column)
             {
-                if (horizontal) { nav.selectOnLeft = anchor; nav.selectOnRight = next; anchorNav.selectOnRight = entryButton; }
-                else { nav.selectOnUp = anchor; nav.selectOnDown = next; anchorNav.selectOnDown = entryButton; }
-                anchor.navigation = anchorNav;
-                if (next)
-                {
-                    var nn = next.navigation;
-                    if (nn.mode == Navigation.Mode.Explicit)
-                    {
-                        if (horizontal && nn.selectOnLeft == anchor) nn.selectOnLeft = entryButton;
-                        if (!horizontal && nn.selectOnUp == anchor) nn.selectOnUp = entryButton;
-                        next.navigation = nn;
-                    }
-                }
-                entryButton.navigation = nav;
+                var s = child.GetComponent<Selectable>();
+                if (s) items.Add(s);
             }
-            else entryButton.navigation = new Navigation { mode = Navigation.Mode.Automatic };
-            try { entryButton.OnDeselect(null); } catch { }
+            Ui.KitScreen.LinkVertical(items, wrap: true);
         }
 
         // ---------------------------------------------------------- acciones
