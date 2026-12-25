@@ -28,7 +28,7 @@ namespace ArtOfRallyMultijugador
         void BuildConditionsScreen()
         {
             if (condScreen) return;
-            var s = KitScreen.Create("Multijugador Condiciones", "condiciones");
+            var s = KitScreen.Create("Multijugador Condiciones", "multijugador");
             var col = s.Column;
             condInfo = Line(col, Kit.TextKind.Info, "", 1000f, 40f);
             KitScreen.Space(col, 20f);
