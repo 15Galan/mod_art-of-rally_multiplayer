@@ -22,6 +22,7 @@ namespace ArtOfRallyMultiplayer
             entryButton = null;
             timeAttackButton = null;
             nextMenuSearch = 0;
+            ResetSinglePlayerRefs();
             applying = false;
         }
 
@@ -117,7 +118,10 @@ namespace ArtOfRallyMultiplayer
         {
             var main = panels.MainPanel;
             timeAttackButton = null;
-            foreach (var b in main.GetComponentsInChildren<Button>(true))
+            // Si ya se ha creado «un jugador», el botón de contrarreloj está en esa pantalla.
+            var buttons = new List<Button>(main.GetComponentsInChildren<Button>(true));
+            if (singleScreen) buttons.AddRange(singleScreen.GetComponentsInChildren<Button>(true));
+            foreach (var b in buttons)
             {
                 if (b.name == "Time Attack (Button)") { timeAttackButton = b; break; }
                 for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
@@ -133,11 +137,17 @@ namespace ArtOfRallyMultiplayer
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
             if (label && label.font) MenuFont = label.font;
 
-            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); BuildGarageScreen(); }
+            if (Ui.Kit.Init(panels))
+            {
+                BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); BuildGarageScreen();
+                if (!singleScreen) BuildSinglePlayer();
+            }
             if (!entryButton)
             {
-                var column = anchor.transform.parent;
-                entryButton = CloneMenuButton(anchor, column, anchor.transform.GetSiblingIndex() + 1,
+                // Debajo de «un jugador»; si no se ha podido crear, debajo de «contrarreloj».
+                Selectable after = singleButton ? singleButton : anchor;
+                var column = after.transform.parent;
+                entryButton = CloneMenuButton(after, column, after.transform.GetSiblingIndex() + 1,
                     "Multiplayer (Button)", "multijugador", OpenLobbyWindow);
                 LinkMenuColumn(column);
                 Plugin.Log.LogInfo("'multijugador' button added to the main menu.");
