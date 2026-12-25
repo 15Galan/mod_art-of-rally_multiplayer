@@ -24,6 +24,9 @@ namespace ArtOfRallyMultijugador
         float specFarClip = -1f, specFov = -1f;
         Camera specMain;            // cámara a la que se le restauran (no la del menú si se sale)
         bool specActive;            // las cámaras del mod están en uso (a otro piloto o a tu coche)
+        CinemachineBrain specBrain;
+        float specCheckAt;
+        readonly HashSet<string> specIntruders = new HashSet<string>();
 
         /// <summary>Pilotos que se pueden seguir (en el tramo), en orden de parrilla.</summary>
         internal readonly List<CSteamID> SpecIds = new List<CSteamID>();
@@ -68,12 +71,30 @@ namespace ArtOfRallyMultijugador
                 else SetSpecLive(PickSpecCamera(), target);
             }
             else if (!SpecHeliOnly && now >= specSwitchAt) SetSpecLive(PickSpecCamera(), target);
+            CheckSpecLive(now);
             // Como el juego: el travelling deja de mirar al coche un fotograma después de empezar.
             if (specDropLookAtFrame >= 0 && Time.frameCount >= specDropLookAtFrame)
             {
                 if (specLive) specLive.LookAt = null;
                 specDropLookAtFrame = -1;
             }
+        }
+
+        /// <summary>
+        /// Si otra cámara del juego (p. ej. la de meta, que enfoca tu coche) se impone a la del
+        /// espectador, se sube la prioridad de la nuestra por encima y se anota en el registro.
+        /// </summary>
+        void CheckSpecLive(float now)
+        {
+            if (!specLive || now < specCheckAt) return;
+            specCheckAt = now + 0.5f;
+            if (!specBrain) { var sc = GameObject.Find("Stage Camera"); specBrain = sc ? sc.GetComponent<CinemachineBrain>() : null; }
+            if (!specBrain || specBrain.IsBlending) return;
+            var active = specBrain.ActiveVirtualCamera;
+            if (active == null || ReferenceEquals(active, specLive)) return;
+            if (specIntruders.Add(active.Name))
+                Plugin.Log.LogWarning("Espectador: se impone la cámara " + active.Name + " (prioridad " + active.Priority + ") sobre " + specLive.name + ".");
+            specLive.Priority = Mathf.Max(specLive.Priority, active.Priority + 1);
         }
 
         static bool IsRemoteCar(Transform t) => t && t.GetComponentInParent<RemoteCarTag>() != null;
@@ -137,6 +158,8 @@ namespace ArtOfRallyMultijugador
             {
                 var type = cam.GetComponent<ReplayCameraType>();
                 if (!type) continue;
+                // Dentro de otra cámara (p. ej. un grupo de Cinemachine) su prioridad no cuenta: la elige el grupo.
+                if (cam.ParentCamera != null) { Plugin.Log.LogInfo("Espectador: cámara " + cam.name + " dentro de " + cam.ParentCamera.Name + ", no se usa."); continue; }
                 var b = type.cameraTypeBehaviour;
                 if (b == ReplayCameraType.CameraTypeBehaviour.GAMEPLAY) continue; // la de persecución no entra en el automático
                 if (b == ReplayCameraType.CameraTypeBehaviour.HELI) specHeli.Add(cam);
@@ -186,7 +209,9 @@ namespace ArtOfRallyMultijugador
                     break;
             }
             foreach (var c in specCinematic) if (c) c.Priority = c == cam ? 100 : 0; // por encima de la cámara de meta
+            Plugin.Log.LogInfo("Espectador: plano " + cam.name + " (" + b + ").");
             specLive = cam;
+            specCheckAt = Time.realtimeSinceStartup + 1.5f; // tras la mezcla de planos
             specLiveTarget = target;
             bool heliLike = b == ReplayCameraType.CameraTypeBehaviour.HELI;
             specSwitchAt = Time.realtimeSinceStartup + (heliLike ? Random.Range(5f, 10f) : Random.Range(4f, 5f));
