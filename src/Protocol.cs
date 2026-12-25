@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Fase en la que está cada piloto.</summary>
     internal enum Phase : byte
@@ -32,6 +32,13 @@ namespace ArtOfRallyMultijugador
         Pong = 8,
         Setup = 9,
         Cancel = 10,
+        Conditions = 11,
+        Load = 12,
+        Countdown = 13,
+        RaceEnd = 14,   // ha llegado el primero: cuenta atrás para cerrar la carrera
+        RaceOver = 15,  // carrera cerrada
+        Again = 16,     // otra carrera: todos al menú y a las condiciones
+        RaceInfo = 17,  // carrera en marcha, para quien espera en la sala
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
@@ -46,11 +53,15 @@ namespace ArtOfRallyMultijugador
         public int CarClass;
         public bool Collisions = true;
         public List<ulong> Grid = new List<ulong>();
+        /// <summary>Qué salió del sorteo (no se muestra a los invitados hasta cargar el tramo).</summary>
+        public byte Secret;
+        public const byte SecretStage = 1, SecretWeather = 2;
 
         public void Write(BinaryWriter w)
         {
             w.Write(RaceId); w.Write(Area); w.Write(Scene); w.Write(Forward);
             w.Write(StageName ?? ""); w.Write(Weather); w.Write(CarClass); w.Write(Collisions);
+            w.Write(Secret);
             w.Write((byte)Grid.Count);
             foreach (var id in Grid) w.Write(id);
         }
@@ -61,6 +72,7 @@ namespace ArtOfRallyMultijugador
             {
                 RaceId = r.ReadInt32(), Area = r.ReadInt32(), Scene = r.ReadInt32(), Forward = r.ReadBoolean(),
                 StageName = r.ReadString(), Weather = r.ReadInt32(), CarClass = r.ReadInt32(), Collisions = r.ReadBoolean(),
+                Secret = r.ReadByte(),
             };
             int n = r.ReadByte();
             for (int i = 0; i < n; i++) p.Grid.Add(r.ReadUInt64());
@@ -68,6 +80,10 @@ namespace ArtOfRallyMultijugador
         }
 
         public int SlotOf(ulong id) => Grid.IndexOf(id);
+
+        /// <summary>Mismo tramo, clima y categoría.</summary>
+        public bool SameRace(RacePlan o) => o != null && RaceId == o.RaceId && Area == o.Area && Scene == o.Scene
+            && Forward == o.Forward && Weather == o.Weather && CarClass == o.CarClass && Collisions == o.Collisions;
     }
 
     /// <summary>Estado del coche de un piloto en un instante.</summary>
@@ -119,50 +135,6 @@ namespace ArtOfRallyMultijugador
                 w.Flush();
                 return ms.ToArray();
             }
-        }
-    }
-
-    /// <summary>
-    /// Convierte el identificador de sala de Steam (64 bits) en un código corto.
-    /// Los lobbies de Steam comparten siempre los 32 bits altos, así que el código
-    /// suele quedar en 7 caracteres (p. ej. "K3F-9QZT").
-    /// </summary>
-    internal static class LobbyCode
-    {
-        const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32
-        const ulong LobbyBase = 0x0186000000000000UL;
-
-        public static string Encode(ulong lobbyId)
-        {
-            ulong v = lobbyId ^ LobbyBase;
-            var sb = new StringBuilder();
-            do { sb.Insert(0, Alphabet[(int)(v & 31)]); v >>= 5; } while (v != 0);
-            string s = sb.ToString();
-            if (s.Length > 3) s = s.Substring(0, 3) + "-" + s.Substring(3);
-            return s;
-        }
-
-        public static bool TryDecode(string code, out ulong lobbyId)
-        {
-            lobbyId = 0;
-            if (string.IsNullOrEmpty(code)) return false;
-            ulong v = 0;
-            int digits = 0;
-            foreach (char raw in code.Trim().ToUpperInvariant())
-            {
-                char c = raw;
-                if (c == '-' || c == ' ' || c == '_') continue;
-                if (c == 'O') c = '0';
-                if (c == 'I' || c == 'L') c = '1';
-                int d = Alphabet.IndexOf(c);
-                if (d < 0) return false;
-                if (digits >= 13) return false;
-                v = (v << 5) | (uint)d;
-                digits++;
-            }
-            if (digits < 4) return false;
-            lobbyId = v ^ LobbyBase;
-            return true;
         }
     }
 }

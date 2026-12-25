@@ -1,18 +1,14 @@
 using System;
-using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     public sealed partial class Mp
     {
         PanelManager panels;
-        Panel lobbyPanel;
-        CanvasGroup lobbyCanvas;
         CustomButton entryButton;
         Button timeAttackButton;
         float nextMenuSearch;
@@ -22,13 +18,10 @@ namespace ArtOfRallyMultijugador
         void ResetMenuRefs()
         {
             panels = null;
-            lobbyPanel = null;
-            lobbyCanvas = null;
             entryButton = null;
             timeAttackButton = null;
             nextMenuSearch = 0;
             applying = false;
-            blockingBack = false;
         }
 
         internal bool InMainMenuScene => SceneManager.GetActiveScene().buildIndex == MainMenuScene;
@@ -39,14 +32,14 @@ namespace ArtOfRallyMultijugador
             return panels.Peek();
         }
 
-        internal bool LobbyWindowOpen => lobbyPanel && TopPanel() == lobbyPanel;
+        internal bool LobbyWindowOpen => ModScreenOpen;
         internal bool OnMainPanel => panels && TopPanel() == panels.MainPanel;
         bool OnTimeAttackPanel => panels && TopPanel() == panels.TimeAttackPanel;
 
         void TickMenu(float now)
         {
             if (!InMainMenuScene) return;
-            if (!entryButton || !lobbyPanel)
+            if (!entryButton || !roomScreen)
             {
                 if (now < nextMenuSearch) return;
                 nextMenuSearch = now + 0.5f;
@@ -57,15 +50,42 @@ namespace ArtOfRallyMultijugador
                 if (!entryButton) return;
             }
 
-            bool open = LobbyWindowOpen;
-            if (lobbyCanvas && lobbyCanvas.blocksRaycasts != open)
-                lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = open;
+            // De vuelta de una carrera, a la sala (si se sigue en ella).
+            // El juego, al volver de una contrarreloj, abre su selección de tramo: se cierra.
+            if (reopenRoom && InRoom && OnTimeAttackPanel) panels.GoBack();
+            if (reopenRoom && (!InRoom || TopPanel() == panels.MainPanel))
+            {
+                reopenRoom = false;
+                if (InRoom) OpenLobbyWindow();
+            }
 
             var top = TopPanel();
-            bool idle = top == panels.MainPanel || top == lobbyPanel;
+            // En el menú principal o en la sala (no en las condiciones ni en el garaje).
+            bool idle = top == panels.MainPanel || EntryScreenOpen || RoomScreenOpen;
+            TickEntryScreen();
+            TickRoomScreen(now);
+            TickAgainInMenu();
+            TickConditionsScreen();
+            TickGarageScreen(now);
+            TickLineup(now);
+            // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
+            if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
+            else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);
+            else if (!InRoom && confirm.IsOpen) panels.GoBack(); // p. ej. «¿expulsar…?» tras quedarse sin sala
+            else if (!InRoom && (ConditionsScreenOpen || GarageScreenOpen)) panels.GoBack();
+            // Invitado: el anfitrión ha empezado a elegir las condiciones (se le muestran al momento)
+            // o ha cancelado (se vuelve a la sala).
+            if (!IsHost && guestShowConditions && (RoomScreenOpen || top == panels.MainPanel))
+            {
+                guestShowConditions = false;
+                ShowConditionsScreen();
+            }
+            else if (!IsHost && ConditionsScreenOpen && !GuestHostChoosing && Plan == null) panels.GoBack();
+            // El anfitrión ha cancelado la carrera: fuera del garaje.
+            else if (!IsHost && GarageScreenOpen && Plan == null) panels.GoBack();
 
             // El anfitrión ha vuelto atrás sin cargar el tramo: se cancela.
-            if (IsHost && HostSettingUp && idle)
+            if (IsHost && HostSettingUp && idle && !applying)
             {
                 HostSettingUp = false;
                 LocalPhase = Phase.Menu;
@@ -83,10 +103,10 @@ namespace ArtOfRallyMultijugador
 
             // Invitado: aplicar el tramo del anfitrión y llevarle al garaje.
             if (!IsHost && InRoom && pendingApply && Plan != null && !applying
-                && (idle || top == panels.TimeAttackPanel))
+                && (idle || ConditionsScreenOpen))
             {
                 pendingApply = false;
-                StartCoroutine(GuestApplyPlan(Plan));
+                ApplyPlan(Plan);
             }
         }
 
@@ -106,37 +126,18 @@ namespace ArtOfRallyMultijugador
             if (!anchor) anchor = panels.OnlineEventsButton;
             if (!anchor || !anchor.gameObject.activeInHierarchy)
             {
-                Plugin.Log.LogWarning("No se encontró el botón de contrarreloj en el menú principal.");
+                Plugin.Log.LogWarning("Time attack button not found in the main menu.");
                 return;
             }
             var label = anchor.transform.Find("LabelText")?.GetComponent<Text>() ?? anchor.GetComponentInChildren<Text>(true);
             if (label && label.font) MenuFont = label.font;
 
-            BuildLobbyPanel(main);
-            BuildEntry(anchor);
-            Plugin.Log.LogInfo("Botón 'multijugador' añadido al menú principal.");
-        }
-
-        void BuildLobbyPanel(Panel main)
-        {
-            var go = new GameObject("Multijugador Panel", typeof(RectTransform));
-            go.layer = main.gameObject.layer;
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(main.transform.parent, false);
-            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rect.SetAsLastSibling();
-            lobbyCanvas = go.AddComponent<CanvasGroup>();
-            lobbyCanvas.alpha = 0f;
-            lobbyCanvas.blocksRaycasts = lobbyCanvas.interactable = false;
-            var blocker = go.AddComponent<Image>();
-            blocker.color = new Color(0, 0, 0, 0); // bloquea clics al menú de detrás
-            lobbyPanel = go.AddComponent<Panel>();
-            lobbyPanel.StageBackground = Panel.STAGE_BACKGROUND.NONE;
-            lobbyPanel.AlwaysResetLastSelected = true;
-            lobbyPanel.OnPanelPushedEvent = new UnityEvent();
-            lobbyPanel.OnPanelPoppedEvent = new UnityEvent();
-            lobbyPanel.OnPanelPushedEvent.AddListener(() => { ForceFriendsRefresh(); Error = null; });
+            if (Ui.Kit.Init(panels)) { BuildEntryScreen(); BuildRoomScreen(); BuildConditionsScreen(); BuildGarageScreen(); }
+            if (!entryButton)
+            {
+                BuildEntry(anchor);
+                Plugin.Log.LogInfo("'multijugador' button added to the main menu.");
+            }
         }
 
         void BuildEntry(Selectable anchor)
@@ -144,7 +145,7 @@ namespace ArtOfRallyMultijugador
             var source = (RectTransform)anchor.transform;
             var parent = (RectTransform)source.parent;
             var clone = Instantiate(source.gameObject, parent, false);
-            clone.name = "Multijugador (Button)";
+            clone.name = "Multiplayer (Button)";
 
             // Fuera la lógica del botón original (y la traducción automática del texto).
             foreach (var c in clone.GetComponentsInChildren<Component>(true))
@@ -219,73 +220,41 @@ namespace ArtOfRallyMultijugador
 
         internal void OpenLobbyWindow()
         {
-            if (!panels || !lobbyPanel) return;
-            if (TopPanel() == lobbyPanel) return;
-            EventSystem.current?.SetSelectedGameObject(null);
-            panels.AddPanelAddToHistory(lobbyPanel);
+            if (!panels || !Ui.Kit.Ready) return;
+            if (InRoom) ShowRoomScreen(); else ShowEntryScreen();
         }
 
-        internal void CloseLobbyWindow()
+        /// <summary>
+        /// Prepara los datos de la contrarreloj con el plan (sin pasar por su menú, que desvelaría
+        /// el tramo) y abre el garaje.
+        /// </summary>
+        void ApplyPlan(RacePlan plan)
         {
-            if (LobbyWindowOpen) panels.GoBack();
-        }
-
-        /// <summary>Abre el menú normal de contrarreloj (país, tramo, clima, categoría).</summary>
-        void OpenTimeAttackFromMenu()
-        {
-            if (!panels) return;
-            if (TopPanel() == lobbyPanel) panels.GoBack();
-            if (TopPanel() == panels.TimeAttackPanel) return;
-            if (timeAttackButton && timeAttackButton.isActiveAndEnabled)
+            if (!panels || plan == null) return;
+            if (!ResolveIndexes(plan, out _, out _, out string problem))
             {
-                timeAttackButton.onClick.Invoke();
-                if (TopPanel() == panels.TimeAttackPanel) return;
+                Error = problem;
+                ShowNotice(problem, 10f);
+                return;
             }
-            // Alternativa: lo mismo que hace el juego al volver de una contrarreloj.
-            panels.SetTimeChaserGameMode();
-            panels.TimeAttackPanel.GetComponentInChildren<TimeChaserModeSetup>(true).Init();
-            panels.MoveCameraToCareer();
-            panels.AddPanelAddToHistory(panels.TimeAttackPanel);
-        }
-
-        /// <summary>Invitado: selecciona el tramo del anfitrión y pasa al garaje.</summary>
-        IEnumerator GuestApplyPlan(RacePlan plan)
-        {
             applying = true;
             try
             {
-                if (!ResolveIndexes(plan, out int stageIdx, out int weatherIdx, out string problem))
-                {
-                    Error = problem;
-                    ShowNotice(problem, 10f);
-                    yield break;
-                }
-                TimeChaserSettings.SaveIndexes(plan.Area, stageIdx, weatherIdx, plan.CarClass);
-                OpenTimeAttackFromMenu();
-                yield return null;
-                yield return new WaitForSecondsRealtime(0.35f);
-                if (Plan != plan) yield break;
-
-                var setup = panels ? panels.TimeAttackPanel.GetComponentInChildren<TimeChaserModeSetup>(true) : null;
-                if (!setup || TopPanel() != panels.TimeAttackPanel)
-                {
-                    ShowNotice("Abre contrarreloj y elige coche: el tramo ya está seleccionado.", 10f);
-                    yield break;
-                }
-                TimeChaserSettings.SaveIndexes(plan.Area, stageIdx, weatherIdx, plan.CarClass);
-                setup.Init();
-                setup.SaveStageConfiguration();
-                yield return null;
-
-                // Confirmar como si el jugador pulsara ENTER: pasa al garaje.
-                var target = setup.StagesButton ? setup.StagesButton.gameObject : setup.AreaButton.gameObject;
-                EventSystem.current?.SetSelectedGameObject(target);
-                ExecuteEvents.Execute(target, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
+                panels.SetTimeChaserGameMode();
+                var rd = GameModeManager.GetRallyDataCurrentGameMode();
+                rd.ResetRallyData();
+                rd.SetStageCount(1);
+                CarManager.SetChosenClass(plan.CarClass);
+                EnforcePlan(plan);
                 LocalPhase = Phase.Garage;
+                GarageReady = false;
                 SendStateNow();
-                yield return new WaitForSecondsRealtime(0.5f);
-                if (TopPanel() == panels.TimeAttackPanel)
-                    ShowNotice("Pulsa ENTER para pasar al garaje (el tramo ya está elegido).", 10f);
+                ShowGarageScreen();
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogError("Could not set up the garage: " + e);
+                ShowNotice("No se pudo abrir el garaje.", 8f);
             }
             finally { applying = false; }
         }

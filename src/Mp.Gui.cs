@@ -2,15 +2,11 @@ using System.Collections.Generic;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     public sealed partial class Mp
     {
         internal bool WaitingForStart;
-        string codeInput = "";
-        Vector2 friendsScroll, playersScroll;
-        float copiedUntil;
-        bool blockingBack;
 
         // ------------------------------------------------------------ estilos
 
@@ -19,7 +15,8 @@ namespace ArtOfRallyMultijugador
             public static bool Ready;
             public static Font Font;
             public static GUIStyle Window, Title, Subtitle, Label, Muted, Small, Button, ButtonAccent, ButtonDanger,
-                ButtonSmall, Field, Row, Code, Badge, Big, HudBox, HudRow, HudRowMe, Tag, Toggle;
+                ButtonSmall, Field, Row, Code, Badge, Big, HudBox, HudRow, HudRowMe, Tag, Toggle,
+                LabelLine, MutedLine, SmallLine, OkLine, TagHost, TagMe;
             public static Color Accent = new Color32(0xE8, 0xB0, 0x4B, 0xFF);
             public static Color Text = new Color32(0xF2, 0xF2, 0xF0, 0xFF);
             public static Color MutedC = new Color32(0xA3, 0xA7, 0xAE, 0xFF);
@@ -55,6 +52,8 @@ namespace ArtOfRallyMultijugador
                 return s;
             }
 
+            static GUIStyle Line(GUIStyle s) => new GUIStyle(s) { wordWrap = false, richText = false, clipping = TextClipping.Clip };
+
             public static void Build()
             {
                 if (Ready && Font == MenuFont) return;
@@ -89,6 +88,11 @@ namespace ArtOfRallyMultijugador
                 HudRowMe = Lbl(22, Accent, FontStyle.Bold); HudRowMe.wordWrap = false;
                 Tag = new GUIStyle(Lbl(18, Text, FontStyle.Normal, TextAnchor.MiddleCenter)) { wordWrap = false, padding = new RectOffset(8, 8, 3, 3) };
                 Tag.normal.background = Tex(new Color(0.05f, 0.05f, 0.06f, 0.6f));
+                // Variantes de una sola línea (sin salto de línea) para las listas
+                LabelLine = Line(Label); MutedLine = Line(Muted); SmallLine = Line(Small);
+                OkLine = Line(Small); OkLine.normal.textColor = Ok;
+                TagHost = Line(Small); TagHost.normal.textColor = Accent;
+                TagMe = Line(Small);
                 Ready = true;
             }
         }
@@ -106,16 +110,7 @@ namespace ArtOfRallyMultijugador
             {
                 if (InMainMenuScene)
                 {
-                    bool open = LobbyWindowOpen;
-                    if (open) DrawLobby();
-                    else DrawMenuBadges();
-                    // Mientras se escribe el código, que las teclas no activen "atrás" en el menú del juego.
-                    bool typing = open && GUI.GetNameOfFocusedControl() == "mp_code";
-                    if (typing != blockingBack && panels)
-                    {
-                        blockingBack = typing;
-                        panels.SetBackButtonActive(!typing);
-                    }
+                    if (!ModScreenOpen) DrawMenuBadges();
                 }
                 else if (RaceActive && Plan != null && ExistingEventManager() is StageSceneManager)
                 {
@@ -141,203 +136,20 @@ namespace ArtOfRallyMultijugador
             float y = 40f;
             if (PendingInviteLobby != CSteamID.Nil && !InRoom)
             {
-                GUILayout.BeginArea(new Rect(VW - 520f, y, 480f, 150f), S.Window);
-                GUILayout.Label(SteamFriends.GetFriendPersonaName(PendingInviteFrom) + " te invita a su sala", S.Label);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("unirse", S.ButtonAccent)) { AcceptPendingInvite(); OpenLobbyWindow(); }
-                if (GUILayout.Button("ignorar", S.Button)) PendingInviteLobby = CSteamID.Nil;
-                GUILayout.EndHorizontal();
-                GUILayout.EndArea();
-                y += 160f;
+                // Solo aviso: se acepta en «multijugador» (todo se maneja con teclado o mando).
+                string invite = Trim(SteamFriends.GetFriendPersonaName(PendingInviteFrom), 20) + " te invita a su sala  ·  entra en «multijugador»";
+                var isize = S.Badge.CalcSize(new GUIContent(invite));
+                GUI.Label(new Rect(VW - isize.x - 40f, y, isize.x, isize.y), invite, S.Badge);
+                y += isize.y + 10f;
             }
             if (InRoom && (OnMainPanel || IsHost && HostSettingUp || !IsHost))
             {
-                string text = "Sala " + Code + "  ·  " + Members().Count + "/" + MaxPlayers + " pilotos";
+                string text = "Sala de " + Trim(NameOf(Owner), 20) + "  ·  " + Members().Count + "/" + MaxPlayers + " pilotos";
                 if (!IsHost && GuestHostChoosing) text += "  ·  el anfitrión elige tramo…";
                 if (IsHost && HostSettingUp) text += "  ·  elige tramo y confirma";
                 var size = S.Badge.CalcSize(new GUIContent(text));
                 GUI.Label(new Rect(VW - size.x - 40f, y, size.x, size.y), text, S.Badge);
             }
-        }
-
-        void DrawLobby()
-        {
-            float w = Mathf.Min(1180f, VW - 80f), h = 760f;
-            var area = new Rect((VW - w) / 2f, (VH - h) / 2f, w, h);
-            GUILayout.BeginArea(area, S.Window);
-            GUILayout.Label("multijugador", S.Title);
-            GUILayout.Label("Carreras simultáneas con tus amigos de Steam (hasta " + MaxPlayers + " pilotos)", S.Subtitle);
-            GUILayout.Space(16f);
-
-            if (!SteamReady)
-            {
-                GUILayout.Label("Steam no está disponible. Este mod necesita la versión de Steam del juego.", S.Label);
-            }
-            else if (!InRoom) DrawNoRoom();
-            else DrawRoom(w);
-
-            GUILayout.FlexibleSpace();
-            if (!string.IsNullOrEmpty(Error)) GUILayout.Label("<color=#F08070>" + Error + "</color>", S.Label);
-            else if (!string.IsNullOrEmpty(Status)) GUILayout.Label(Status, S.Muted);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("volver  (esc)", S.Button, GUILayout.Width(220f))) CloseLobbyWindow();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
-        }
-
-        void DrawNoRoom()
-        {
-            GUI.enabled = !Busy;
-            GUILayout.BeginHorizontal();
-
-            GUILayout.BeginVertical(GUILayout.Width(480f));
-            GUILayout.Label("Crear una sala", S.Label);
-            GUILayout.Label("Serás el anfitrión: invitas a tus amigos, eliges el tramo y das la salida.", S.Muted);
-            GUILayout.Space(12f);
-            if (GUILayout.Button("crear sala", S.ButtonAccent, GUILayout.Height(64f))) CreateLobby();
-            GUILayout.EndVertical();
-
-            GUILayout.Space(60f);
-
-            GUILayout.BeginVertical();
-            GUILayout.Label("Unirse a una sala", S.Label);
-            GUILayout.Label("Escribe el código que te ha pasado el anfitrión.", S.Muted);
-            GUILayout.Space(12f);
-            GUILayout.BeginHorizontal();
-            GUI.SetNextControlName("mp_code");
-            codeInput = GUILayout.TextField(codeInput ?? "", 16, S.Field, GUILayout.Height(64f), GUILayout.Width(300f)).ToUpperInvariant();
-            bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)
-                         && GUI.GetNameOfFocusedControl() == "mp_code";
-            if (GUILayout.Button("unirse", S.ButtonAccent, GUILayout.Height(64f)) || enter) JoinByCode(codeInput);
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button("pegar del portapapeles", S.ButtonSmall, GUILayout.Width(300f)))
-                codeInput = (GUIUtility.systemCopyBuffer ?? "").Trim().ToUpperInvariant();
-            GUILayout.Label("También puedes aceptar una invitación de Steam.", S.Small);
-            GUILayout.EndVertical();
-
-            GUILayout.EndHorizontal();
-            GUI.enabled = true;
-        }
-
-        void DrawRoom(float width)
-        {
-            bool host = IsHost;
-            var members = Members();
-
-            // Código
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("código de sala", S.Muted, GUILayout.Width(190f));
-            GUILayout.Label(Code, S.Code, GUILayout.Width(260f));
-            if (GUILayout.Button(Time.realtimeSinceStartup < copiedUntil ? "¡copiado!" : "copiar", S.ButtonSmall, GUILayout.Width(150f)))
-            {
-                GUIUtility.systemCopyBuffer = Code;
-                copiedUntil = Time.realtimeSinceStartup + 2f;
-            }
-            GUILayout.FlexibleSpace();
-            GUILayout.Label("colisiones", S.Muted, GUILayout.Width(130f));
-            if (host)
-            {
-                if (GUILayout.Button(Collisions ? "sí" : "no", S.Toggle, GUILayout.Width(90f))) Collisions = !Collisions;
-            }
-            else GUILayout.Label(Collisions ? "sí" : "no", S.Label, GUILayout.Width(90f));
-            GUILayout.EndHorizontal();
-            GUILayout.Space(14f);
-
-            GUILayout.BeginHorizontal();
-
-            // Pilotos
-            float colW = (width - 72f - 40f) / 2f;
-            GUILayout.BeginVertical(GUILayout.Width(colW));
-            GUILayout.Label("pilotos  " + members.Count + "/" + MaxPlayers, S.Label);
-            playersScroll = GUILayout.BeginScrollView(playersScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(330f));
-            var owner = Owner;
-            foreach (var m in members)
-            {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(48f));
-                string name = NameOf(m);
-                string tags = "";
-                if (m == owner) tags += "  <color=#E8B04B>anfitrión</color>";
-                if (m == Me) tags += "  <color=#A3A7AE>(tú)</color>";
-                GUILayout.Label(name + tags, S.Label);
-                GUILayout.FlexibleSpace();
-                if (m != Me && Peers.TryGetValue(m.m_SteamID, out var peer))
-                {
-                    bool hasSignal = Time.realtimeSinceStartup - peer.LastSeen < 4f;
-                    GUILayout.Label(hasSignal ? PhaseText(peer.Phase) : "conectando…", S.Small, GUILayout.Width(150f));
-                    if (host && GUILayout.Button("expulsar", S.ButtonDanger, GUILayout.Width(120f))) Kick(m);
-                }
-                GUILayout.EndHorizontal();
-            }
-            foreach (ulong inv in Invited)
-            {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(40f));
-                GUILayout.Label(SteamFriends.GetFriendPersonaName(new CSteamID(inv)) + "  <color=#A3A7AE>invitado…</color>", S.Muted);
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.EndScrollView();
-            GUILayout.EndVertical();
-
-            GUILayout.Space(40f);
-
-            // Amigos
-            GUILayout.BeginVertical(GUILayout.Width(colW));
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("amigos conectados", S.Label);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("actualizar", S.ButtonSmall)) ForceFriendsRefresh();
-            GUILayout.EndHorizontal();
-            friendsScroll = GUILayout.BeginScrollView(friendsScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(330f));
-            if (Friends.Count == 0) GUILayout.Label("No hay amigos conectados en Steam.", S.Muted);
-            var inRoom = new HashSet<ulong>();
-            foreach (var m in members) inRoom.Add(m.m_SteamID);
-            bool full = members.Count >= MaxPlayers;
-            foreach (var f in Friends)
-            {
-                GUILayout.BeginHorizontal(S.Row, GUILayout.Height(48f));
-                GUILayout.BeginVertical();
-                GUILayout.Label(f.Name, S.Label);
-                GUILayout.Label(f.PlayingThisGame ? "<color=#7CC77A>jugando a art of rally</color>" : f.InOtherGame ? "en otro juego" : "en línea", S.Small);
-                GUILayout.EndVertical();
-                GUILayout.FlexibleSpace();
-                if (inRoom.Contains(f.Id.m_SteamID)) GUILayout.Label("en la sala", S.Small, GUILayout.Width(120f));
-                else if (Invited.Contains(f.Id.m_SteamID))
-                {
-                    if (GUILayout.Button("reenviar", S.ButtonSmall, GUILayout.Width(120f))) Invite(f.Id);
-                }
-                else
-                {
-                    GUI.enabled = !full;
-                    if (GUILayout.Button("invitar", S.ButtonSmall, GUILayout.Width(120f))) Invite(f.Id);
-                    GUI.enabled = true;
-                }
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.EndScrollView();
-            GUILayout.EndVertical();
-
-            GUILayout.EndHorizontal();
-            GUILayout.Space(10f);
-
-            // Acciones
-            GUILayout.BeginHorizontal();
-            if (host)
-            {
-                GUI.enabled = members.Count >= 2;
-                if (GUILayout.Button(members.Count >= 2 ? "empezar carrera" : "empezar carrera (mín. 2 pilotos)", S.ButtonAccent, GUILayout.Height(60f), GUILayout.Width(460f)))
-                    HostBeginSetup();
-                GUI.enabled = true;
-            }
-            else
-            {
-                string wait = GuestHostChoosing ? "El anfitrión está eligiendo el tramo…" :
-                              Plan != null ? "Tramo elegido: " + Plan.StageName + ". ¡Elige coche!" :
-                              "Esperando a que el anfitrión empiece la carrera…";
-                GUILayout.Label(wait, S.Label, GUILayout.Height(60f));
-            }
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("salir de la sala", S.ButtonDanger, GUILayout.Height(60f), GUILayout.Width(240f))) LeaveLobby();
-            GUILayout.EndHorizontal();
         }
 
         static string PhaseText(Phase p)
@@ -359,75 +171,114 @@ namespace ArtOfRallyMultijugador
 
         // ---------------------------------------------------------- carrera
 
+        GUIStyle hudBox, hudRow, hudRight;
+        Texture2D hudBg;
+        bool hudBgFromGame;
+        float hudBgNextTry;
+
+        /// <summary>
+        /// Fondo del panel y de las etiquetas de nombre: el mismo gris semiopaco que el del cronómetro del juego (se lee de su HUD;
+        /// mientras no se encuentra, se usa uno parecido).
+        /// </summary>
+        void UpdateHudBackground()
+        {
+            if (hudBgFromGame && hudBg) return;
+            if (hudBg && Time.realtimeSinceStartup < hudBgNextTry) return;
+            hudBgNextTry = Time.realtimeSinceStartup + 2f;
+            var colour = new Color(0.27f, 0.27f, 0.27f, 0.55f);
+            try
+            {
+                var hud = FindObjectOfType<HudManager>();
+                var bg = hud ? hud.transform.Find("TimeHud/Background") : null;
+                var img = bg ? bg.GetComponent<UnityEngine.UI.Image>() : null;
+                if (img)
+                {
+                    colour = img.color;
+                    hudBgFromGame = true;
+                    Plugin.Log.LogInfo("Race panel background taken from the timer: " + colour);
+                }
+            }
+            catch { }
+            if (!hudBg) hudBg = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            hudBg.SetPixel(0, 0, colour);
+            hudBg.Apply();
+            hudBox.normal.background = hudBg;
+            S.Tag.normal.background = hudBg; // las etiquetas de nombre, con el mismo fondo
+        }
+
+        /// <summary>
+        /// Panel compacto en el borde derecho, centrado (arriba a la derecha está el cronómetro y
+        /// arriba a la izquierda los menús del juego). Antes de la salida muestra quién está listo;
+        /// en carrera y al terminar, la clasificación: el orden de la lista ya dice la posición.
+        /// </summary>
         void DrawRaceHud()
         {
+            if (!InRoom || gridScreen && gridScreen.InStack || ResultsScreenOpen) return;
             var em = ExistingEventManager();
-            if (InRoom) DrawNameTags(em);
+            // Los nombres sobre los coches solo con la carrera en marcha: antes de la salida, en la
+            // pausa o en los resultados se solaparían con los menús del juego.
+            if (em != null && em.status == EventStatusEnums.EventStatus.UNDERWAY) DrawNameTags(em);
 
-            // Clasificación
             var standings = Standings();
-            if (standings.Count > 0 && InRoom)
+            if (standings.Count == 0) return;
+
+            if (hudRow == null || hudRow.font != S.Font)
             {
-                float rowH = 32f;
-                float h = 24f + 40f + standings.Count * rowH;
-                GUILayout.BeginArea(new Rect(32f, 220f, 420f, h), S.HudBox);
-                string header = Plan.Collisions ? "carrera" : "carrera · sin colisiones";
-                GUILayout.Label(header, S.Small);
-                int pos = 1;
-                foreach (var s in standings)
+                hudBox = new GUIStyle { padding = new RectOffset(12, 12, 8, 8) };
+                hudRow = new GUIStyle(S.HudRow)
                 {
-                    bool me = s.id == Me;
-                    string right;
-                    if (s.phase == Phase.Finished) right = FormatTime(s.ms);
-                    else if (s.phase == Phase.Dnf) right = "abandono";
-                    else if (s.phase >= Phase.Racing) right = Mathf.RoundToInt(s.progress * 100f) + " %";
-                    else right = PhaseText(s.phase);
-                    GUILayout.BeginHorizontal(GUILayout.Height(rowH));
-                    GUILayout.Label(pos + ".  " + Trim(s.name, 18), me ? S.HudRowMe : S.HudRow);
-                    GUILayout.FlexibleSpace();
-                    GUILayout.Label(right, me ? S.HudRowMe : S.HudRow);
-                    GUILayout.EndHorizontal();
-                    pos++;
-                }
-                GUILayout.EndArea();
+                    fontSize = 16, fontStyle = FontStyle.Normal, alignment = TextAnchor.MiddleLeft,
+                    padding = new RectOffset(), margin = new RectOffset(), wordWrap = false, clipping = TextClipping.Clip,
+                };
+                hudRight = new GUIStyle(hudRow) { alignment = TextAnchor.MiddleRight };
+                hudBg = null;
+                hudBgFromGame = false;
+            }
+            UpdateHudBackground();
+
+            // La espera de los pilotos se ve en la parrilla; aquí solo la cuenta atrás de salida.
+            bool beforeStart = WaitingForStart;
+            string header = beforeStart ? "¡preparados!" : null;
+            // Ha llegado el primero: cuánto queda para que se cierre la carrera.
+            float closing = RaceEndCountdown;
+            if (header == null && closing >= 0f && LocalPhase < Phase.Finished) header = "la carrera se cierra en " + Mathf.CeilToInt(closing) + " s";
+            if (header != null && !Plan.Collisions) header += "  ·  sin colisiones";
+
+            const float rowH = 24f, width = 290f;
+            var pad = hudBox.padding;
+            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH;
+            var box = new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h);
+            GUI.Box(box, GUIContent.none, hudBox);
+
+            float x = box.x + pad.left, w = box.width - pad.horizontal, y = box.y + pad.top;
+            if (header != null)
+            {
+                hudRow.normal.textColor = S.MutedC;
+                GUI.Label(new Rect(x, y, w, rowH), header, hudRow);
+                y += rowH + 4f;
             }
 
-            // Espera de salida
-            if (WaitingForStart && InRoom)
+            int pos = 1;
+            foreach (var s in standings)
             {
-                CountReady(out int ready, out int total);
-                float w = 760f, h = IsHost ? 230f : 170f;
-                GUILayout.BeginArea(new Rect((VW - w) / 2f, VH * 0.62f, w, h), S.Window);
-                if (GoReceived)
-                {
-                    GUILayout.Label("¡preparados!", S.Big);
-                }
-                else
-                {
-                    GUILayout.Label("esperando a los pilotos  " + ready + "/" + total, new GUIStyle(S.Title) { alignment = TextAnchor.MiddleCenter, fontSize = 36 });
-                    var pending = new List<string>();
-                    foreach (var id in Participants())
-                        if (IsComing(id) && PhaseOf(id) < Phase.Ready) pending.Add(NameOf(id) + " (" + PhaseText(PhaseOf(id)) + ")");
-                    GUILayout.Label(pending.Count > 0 ? "Faltan: " + string.Join(", ", pending) : "Todos listos", new GUIStyle(S.Muted) { alignment = TextAnchor.MiddleCenter });
-                    if (IsHost)
-                    {
-                        GUILayout.Space(8f);
-                        GUILayout.BeginHorizontal();
-                        GUILayout.FlexibleSpace();
-                        if (GUILayout.Button("dar la salida ya", S.ButtonAccent, GUILayout.Width(320f))) ForceGo();
-                        GUILayout.FlexibleSpace();
-                        GUILayout.EndHorizontal();
-                    }
-                }
-                GUILayout.EndArea();
-            }
+                // Mismo formato para todos; el piloto local solo cambia de color.
+                Color c = s.id == Me ? S.Accent : S.Text;
+                string right;
+                Color rightC = c;
+                if (s.phase == Phase.Finished) right = FormatTime(s.ms);
+                else if (s.phase == Phase.Dnf) right = "abandono";
+                else if (s.phase >= Phase.Racing) right = Mathf.RoundToInt(s.progress * 100f) + " %";
+                else if (s.phase == Phase.Ready) { right = "listo"; rightC = S.Ok; }
+                else right = PhaseText(s.phase);
 
-            // Resultado final
-            if ((LocalPhase == Phase.Finished || LocalPhase == Phase.Dnf) && InRoom && standings.Count > 1)
-            {
-                int myPos = standings.FindIndex(s => s.id == Me) + 1;
-                string text = LocalPhase == Phase.Dnf ? "abandono" : Ordinal(myPos) + " de " + standings.Count;
-                GUI.Label(new Rect(0f, 120f, VW, 80f), text, S.Big);
+                float rightW = Mathf.Min(w * 0.45f, hudRight.CalcSize(new GUIContent(right)).x);
+                string left = (beforeStart ? "" : pos + ".  ") + Trim(s.name, 18);
+                hudRow.normal.textColor = c;
+                GUI.Label(new Rect(x, y, w - rightW - 8f, rowH), left, hudRow);
+                hudRight.normal.textColor = rightC;
+                GUI.Label(new Rect(x + w - rightW, y, rightW, rowH), right, hudRight);
+                y += rowH;
+                pos++;
             }
         }
 

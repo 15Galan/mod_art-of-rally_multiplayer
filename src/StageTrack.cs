@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>
     /// Progreso a lo largo del tramo usando los "waypoints" del propio juego
@@ -93,6 +93,50 @@ namespace ArtOfRallyMultijugador
             return bestDist;
         }
 
+        /// <summary>Waypoint unos puntos por delante del más cercano a pos (donde el juego pone sus cámaras fijas).</summary>
+        public Vector3 WaypointAhead(Vector3 pos, int offset)
+        {
+            if (points == null) return pos;
+            return points[Mathf.Clamp(Nearest(pos, 0, points.Length - 1) + offset, 0, points.Length - 1)];
+        }
+
         public float TotalMeters => total;
+
+        // ---- Usado por los pilotos de prueba para recorrer el tramo
+
+        public bool HasPath => points != null;
+        public float StartDistance => startDist;
+        public float EndDistance => startDist + total;
+
+        /// <summary>Distancia a lo largo del tramo del punto más cercano a pos (búsqueda global).</summary>
+        public float DistanceAt(Vector3 pos)
+        {
+            if (points == null) return 0f;
+            return Project(pos, Nearest(pos, 0, points.Length - 1));
+        }
+
+        /// <summary>Punto y dirección del tramo a una distancia dada.</summary>
+        public void Sample(float distance, out Vector3 pos, out Vector3 tangent)
+        {
+            pos = Vector3.zero; tangent = Vector3.forward;
+            if (points == null) return;
+            if (distance < 0f)
+            {
+                // Antes del primer waypoint (p. ej. las casillas de atrás de la parrilla): en recta.
+                Vector3 d0 = points[1] - points[0];
+                tangent = d0.sqrMagnitude > 0.0001f ? d0.normalized : Vector3.forward;
+                pos = points[0] + tangent * distance;
+                return;
+            }
+            distance = Mathf.Min(distance, cumulative[cumulative.Length - 1]);
+            int i = System.Array.BinarySearch(cumulative, distance);
+            if (i < 0) i = ~i - 1;
+            i = Mathf.Clamp(i, 0, points.Length - 2);
+            float seg = cumulative[i + 1] - cumulative[i];
+            float t = seg > 0.0001f ? (distance - cumulative[i]) / seg : 0f;
+            pos = Vector3.Lerp(points[i], points[i + 1], t);
+            Vector3 d = points[i + 1] - points[i];
+            tangent = d.sqrMagnitude > 0.0001f ? d.normalized : Vector3.forward;
+        }
     }
 }

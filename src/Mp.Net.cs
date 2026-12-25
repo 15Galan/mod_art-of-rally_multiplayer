@@ -5,7 +5,7 @@ using System.Text;
 using Steamworks;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     internal sealed class Peer
     {
@@ -22,6 +22,8 @@ namespace ArtOfRallyMultijugador
         public float Progress;
         public int FinishMs = -1;
         public int Version;
+        public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
+        public bool GarageReady;        // ha marcado «listo» en el garaje
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -33,6 +35,7 @@ namespace ArtOfRallyMultijugador
         public string Name;
         public bool PlayingThisGame;
         public bool InOtherGame;
+        public CSteamID Lobby;     // sala de art of rally en la que está (Nil si ninguna)
     }
 
     /// <summary>Sala de Steam + mensajería P2P.</summary>
@@ -41,6 +44,8 @@ namespace ArtOfRallyMultijugador
         internal const int MaxPlayers = 6;
         const string DataKey = "aormp";
         const string CollisionKey = "col";
+        internal const string MembersKey = "n";     // pilotos en la sala (lo publica el anfitrión)
+        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha
         const int Channel = 0;
 
         internal CSteamID Lobby = CSteamID.Nil;
@@ -72,7 +77,6 @@ namespace ArtOfRallyMultijugador
         internal CSteamID Me => SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
         internal CSteamID Owner => InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
         internal bool IsHost => InRoom && Owner == Me;
-        internal string Code => InRoom ? LobbyCode.Encode(Lobby.m_SteamID) : "";
 
         internal bool Collisions
         {
@@ -104,7 +108,7 @@ namespace ArtOfRallyMultijugador
                 crCreated = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
                 crEnter = CallResult<LobbyEnter_t>.Create(OnLobbyEnter);
                 SteamReady = true;
-                Plugin.Log.LogInfo("Steam listo.");
+                Plugin.Log.LogInfo("Steam ready.");
 
                 // El juego se abrió desde una invitación: "+connect_lobby <id>"
                 string[] args = Environment.GetCommandLineArgs();
@@ -112,7 +116,7 @@ namespace ArtOfRallyMultijugador
                 {
                     if (args[i] == "+connect_lobby" && ulong.TryParse(args[i + 1], out ulong id))
                     {
-                        Plugin.Log.LogInfo("Abierto desde una invitación de Steam.");
+                        Plugin.Log.LogInfo("Launched from a Steam invite.");
                         JoinLobby(new CSteamID(id));
                     }
                 }
@@ -120,7 +124,7 @@ namespace ArtOfRallyMultijugador
             catch (Exception e)
             {
                 SteamReady = false;
-                Plugin.Log.LogError("No se pudo iniciar Steam: " + e);
+                Plugin.Log.LogError("Could not start Steam: " + e);
             }
         }
 
@@ -130,17 +134,7 @@ namespace ArtOfRallyMultijugador
         {
             if (!SteamReady || Busy || InRoom) return;
             Busy = true; Error = null; Status = "Creando sala…";
-            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, MaxPlayers));
-        }
-
-        internal void JoinByCode(string code)
-        {
-            if (!LobbyCode.TryDecode(code, out ulong id))
-            {
-                Error = "Código no válido.";
-                return;
-            }
-            JoinLobby(new CSteamID(id));
+            crCreated.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, MaxPlayers));
         }
 
         internal void JoinLobby(CSteamID lobby)
@@ -158,6 +152,7 @@ namespace ArtOfRallyMultijugador
         internal void LeaveLobby()
         {
             if (!InRoom) return;
+            ClearBots();
             foreach (var p in Peers.Values)
             {
                 p.Car?.Destroy();
@@ -170,7 +165,7 @@ namespace ArtOfRallyMultijugador
             kicked.Clear();
             OnLeftRoom();
             Status = null;
-            Plugin.Log.LogInfo("Has salido de la sala.");
+            Plugin.Log.LogInfo("You left the room.");
         }
 
         void OnLobbyCreated(LobbyCreated_t r, bool ioFailure)
@@ -189,7 +184,7 @@ namespace ArtOfRallyMultijugador
             Status = null;
             RefreshMembers();
             nextFriendsRefresh = 0;
-            Plugin.Log.LogInfo("Sala creada: " + Code);
+            Plugin.Log.LogInfo("Room created.");
         }
 
         void OnLobbyEnter(LobbyEnter_t r, bool ioFailure)
@@ -224,7 +219,7 @@ namespace ArtOfRallyMultijugador
             PendingInviteLobby = CSteamID.Nil;
             RefreshMembers();
             SendStateNow();
-            Plugin.Log.LogInfo("Has entrado en la sala " + Code);
+            Plugin.Log.LogInfo("You joined the room of " + NameOf(Owner) + ".");
             OnEnteredRoom();
         }
 
@@ -247,7 +242,7 @@ namespace ArtOfRallyMultijugador
         void OnJoinRequested(GameLobbyJoinRequested_t r)
         {
             // El jugador ha aceptado una invitación desde Steam con el juego abierto.
-            Plugin.Log.LogInfo("Invitación aceptada desde Steam.");
+            Plugin.Log.LogInfo("Invite accepted from Steam.");
             JoinLobby(r.m_steamIDLobby);
         }
 
@@ -274,7 +269,7 @@ namespace ArtOfRallyMultijugador
 
         void OnConnectFail(P2PSessionConnectFail_t r)
         {
-            Plugin.Log.LogWarning("Fallo de conexión P2P con un piloto: " + (EP2PSessionError)r.m_eP2PSessionError);
+            Plugin.Log.LogWarning("P2P connection failure with a driver: " + (EP2PSessionError)r.m_eP2PSessionError);
         }
 
         internal bool IsMember(CSteamID id)
@@ -299,6 +294,7 @@ namespace ArtOfRallyMultijugador
                 var m = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i);
                 if (m != owner) list.Add(m);
             }
+            foreach (ulong b in bots.Keys) if (list.Count < MaxPlayers) list.Add(new CSteamID(b));
             return list;
         }
 
@@ -309,6 +305,7 @@ namespace ArtOfRallyMultijugador
             var present = new HashSet<ulong>();
             foreach (var m in Members())
             {
+                if (IsBot(m)) { present.Add(m.m_SteamID); continue; }
                 if (m == me || !m.IsValid()) continue;
                 present.Add(m.m_SteamID);
                 if (!Peers.TryGetValue(m.m_SteamID, out var p))
@@ -328,6 +325,27 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        /// <summary>Países que tiene este jugador (Australia es un DLC), como máscara de bits.</summary>
+        internal static int LocalAreas()
+        {
+            int mask = 0;
+            try { foreach (var a in AreaManager.GetActiveAreas()) mask |= 1 << (int)a; }
+            catch { mask = -1; }
+            return mask;
+        }
+
+        /// <summary>Países que tienen todos los pilotos de la sala (los de prueba los tienen todos).</summary>
+        internal int CommonAreas()
+        {
+            int mask = LocalAreas();
+            foreach (var m in Members())
+            {
+                if (m == Me || IsBot(m)) continue;
+                if (Peers.TryGetValue(m.m_SteamID, out var p) && p.Areas != -1) mask &= p.Areas;
+            }
+            return mask;
+        }
+
         internal string NameOf(CSteamID id)
         {
             if (id == Me) return SteamFriends.GetPersonaName();
@@ -338,9 +356,10 @@ namespace ArtOfRallyMultijugador
         internal void Kick(CSteamID id)
         {
             if (!IsHost || id == Me) return;
+            if (RemoveBot(id)) return;
             kicked.Add(id.m_SteamID);
             Send(id, Packet.Build(Msg.Kick, null), true);
-            Plugin.Log.LogInfo("Piloto expulsado de la sala.");
+            Plugin.Log.LogInfo("Driver kicked from the room.");
         }
 
         internal void Invite(CSteamID friend)
@@ -369,12 +388,15 @@ namespace ArtOfRallyMultijugador
                 if (state == EPersonaState.k_EPersonaStateOffline) continue;
                 bool playing = SteamFriends.GetFriendGamePlayed(f, out FriendGameInfo_t info);
                 bool thisGame = playing && info.m_gameID.AppID().m_AppId == app;
+                var lobby = thisGame && info.m_steamIDLobby.IsValid() ? info.m_steamIDLobby : CSteamID.Nil;
+                if (lobby != CSteamID.Nil) SteamMatchmaking.RequestLobbyData(lobby); // datos de la sala (versión, pilotos)
                 Friends.Add(new FriendEntry
                 {
                     Id = f,
                     Name = SteamFriends.GetFriendPersonaName(f),
                     PlayingThisGame = thisGame,
                     InOtherGame = playing && !thisGame,
+                    Lobby = lobby,
                 });
             }
             Friends.Sort((a, b) =>
@@ -389,6 +411,7 @@ namespace ArtOfRallyMultijugador
         internal void Send(CSteamID to, byte[] data, bool reliable)
         {
             if (!InRoom || to == Me) return;
+            if (IsBot(to)) return;
             SteamNetworking.SendP2PPacket(to, data, (uint)data.Length,
                 reliable ? EP2PSend.k_EP2PSendReliable : EP2PSend.k_EP2PSendUnreliableNoDelay, Channel);
         }
@@ -418,7 +441,7 @@ namespace ArtOfRallyMultijugador
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning("Paquete inválido: " + e.Message);
+                    Plugin.Log.LogWarning("Invalid packet: " + e.Message);
                 }
             }
         }
@@ -439,6 +462,8 @@ namespace ArtOfRallyMultijugador
                     from.LiveryPath = r.ReadString();
                     from.LiveryType = r.ReadInt32();
                     from.FinishMs = r.ReadInt32();
+                    from.Areas = r.ReadInt32();
+                    from.GarageReady = r.ReadBoolean();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -462,6 +487,27 @@ namespace ArtOfRallyMultijugador
                     break;
                 case Msg.Cancel:
                     if (fromHost) OnCancel(r.ReadInt32());
+                    break;
+                case Msg.Conditions:
+                    if (fromHost) OnConditions(RaceConditions.Read(r));
+                    break;
+                case Msg.Load:
+                    if (fromHost) OnLoad(r.ReadInt32());
+                    break;
+                case Msg.RaceEnd:
+                    if (fromHost) OnRaceEnd(r.ReadInt32(), r.ReadSingle(), from.Rtt);
+                    break;
+                case Msg.RaceInfo:
+                    if (fromHost) OnRaceInfo(RacePlan.Read(r));
+                    break;
+                case Msg.Again:
+                    if (fromHost) OnAgain(r.ReadInt32());
+                    break;
+                case Msg.RaceOver:
+                    if (fromHost) OnRaceOver(r.ReadInt32());
+                    break;
+                case Msg.Countdown:
+                    if (fromHost) OnCountdown(r.ReadInt32(), r.ReadSingle(), from.Rtt);
                     break;
                 case Msg.Go:
                     if (fromHost) OnGo(r.ReadInt32(), r.ReadSingle(), from.Rtt);
@@ -491,11 +537,20 @@ namespace ArtOfRallyMultijugador
             }
         }
 
+        string lastSentCar;
+
         internal void SendStateNow() => nextHeartbeat = 0;
 
         byte[] BuildState()
         {
             var car = LocalCar();
+            string key = car.prefab + " " + RemoteCar.LiveryKeyOf(car.livery);
+            if (car.prefab != null && key != lastSentCar)
+            {
+                lastSentCar = key;
+                Plugin.Log.LogInfo("Your car: " + car.prefab + ", livery " + (car.livery == null ? "none" : car.livery.Type + " '" + car.livery.Name + "'")
+                    + (car.livery != null && car.livery.Type == Livery.LiveryType.UGCDisk ? " (custom: the others will see the generic one)" : ""));
+            }
             return Packet.Build(Msg.State, w =>
             {
                 w.Write(Plugin.ProtocolVersion);
@@ -506,6 +561,8 @@ namespace ArtOfRallyMultijugador
                 w.Write(car.livery?.TexturePath ?? "");
                 w.Write(car.livery != null ? (int)car.livery.Type : 0);
                 w.Write(LocalFinishMs);
+                w.Write(LocalAreas());
+                w.Write(GarageReady);
             });
         }
 
@@ -513,23 +570,39 @@ namespace ArtOfRallyMultijugador
         {
             if (!SteamReady) return;
             PumpNetwork();
+            if (now >= nextFriendsRefresh && LobbyWindowOpen)
+            {
+                nextFriendsRefresh = now + 3f;
+                RefreshFriends();
+            }
             if (!InRoom) return;
             if (now >= nextHeartbeat)
             {
                 nextHeartbeat = now + 1f;
                 RefreshMembers();
                 Broadcast(BuildState(), true);
+                if (IsHost) PublishLobbyInfo();
+                // Mientras el anfitrión elige, se repiten las condiciones para quien acabe de entrar.
+                if (IsHost && HostSettingUp) BroadcastConditions();
             }
             if (now >= nextPing)
             {
                 nextPing = now + 1f;
                 Broadcast(Packet.Build(Msg.Ping, w => w.Write(now)), false);
             }
-            if (now >= nextFriendsRefresh && LobbyWindowOpen)
-            {
-                nextFriendsRefresh = now + 3f;
-                RefreshFriends();
-            }
+        }
+
+        string publishedInfo;
+
+        /// <summary>El anfitrión publica en la sala cuántos pilotos hay y si están en carrera (lo ven los amigos).</summary>
+        void PublishLobbyInfo()
+        {
+            string n = Members().Count.ToString(), race = RaceActive ? "1" : "0";
+            string key = Lobby.m_SteamID + "|" + n + "|" + race; // incluye la sala: se republica al cambiar de sala
+            if (publishedInfo == key) return;
+            publishedInfo = key;
+            SteamMatchmaking.SetLobbyData(Lobby, MembersKey, n);
+            SteamMatchmaking.SetLobbyData(Lobby, RaceKey, race);
         }
 
         internal void ForceFriendsRefresh() => nextFriendsRefresh = 0;

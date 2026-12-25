@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ArtOfRallyMultijugador
+namespace ArtOfRallyMultiplayer
 {
     /// <summary>Marca los objetos de coches remotos.</summary>
     internal sealed class RemoteCarTag : MonoBehaviour { }
@@ -23,6 +23,7 @@ namespace ArtOfRallyMultijugador
         readonly List<(Transform t, float maxSteer, float radius)> wheels = new List<(Transform, float, float)>();
         float wheelAngle;
         bool collisionsWanted;
+        Transform headlightAt;
         float ghostUntil;
         Vector3 targetPos;
         Quaternion targetRot = Quaternion.identity;
@@ -39,7 +40,7 @@ namespace ArtOfRallyMultijugador
             var prefab = Resources.Load<GameObject>("Prefabs/Cars/" + prefabName + "/" + prefabName);
             if (prefab == null)
             {
-                Plugin.Log.LogWarning("No se encuentra el coche " + prefabName + "; se usa uno genérico.");
+                Plugin.Log.LogWarning("Car not found: " + prefabName + "; using a generic one.");
                 prefabName = "Car_Mini";
                 prefab = Resources.Load<GameObject>("Prefabs/Cars/Car_Mini/Car_Mini");
                 livery = null;
@@ -64,13 +65,52 @@ namespace ArtOfRallyMultijugador
             rc.body.interpolation = RigidbodyInterpolation.Interpolate;
             rc.body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             rc.SetCollisions(collisions);
+            rc.AddHeadlight();
             rc.targetPos = pos;
             rc.targetRot = rot;
             return rc;
         }
 
+        /// <summary>
+        /// Faros que iluminan, como los del coche local (HeadlightManager.Init): de noche, con lluvia
+        /// o con niebla, con las mismas intensidades.
+        /// </summary>
+        static void SetVolumetric(Behaviour v, float intensity)
+        {
+            if (!v) return;
+            var t = v.GetType();
+            var f = t.GetField("Intensity");
+            if (f != null) { f.SetValue(v, intensity); return; }
+            t.GetProperty("Intensity")?.SetValue(v, intensity);
+        }
+
+        void AddHeadlight()
+        {
+            try
+            {
+                var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
+                if (stage == null || !headlightAt) return;
+                var weather = stage.Weather;
+                bool on = weather == ConditionTypes.Weather.Night || weather == ConditionTypes.Weather.Rain || weather == ConditionTypes.Weather.Fog;
+                if (!on) return;
+                var light = CarEffectPrefabSpawner.InstantiateLight("HeadLightStock", headlightAt);
+                if (!light) return;
+                // El haz volumétrico (HxVolumetricLight está en un ensamblado que el mod no referencia).
+                var volumetric = light.GetComponent("HxVolumetricLight") as Behaviour;
+                light.enabled = true;
+                if (volumetric) volumetric.enabled = true;
+                if (stage.Area == AreaManager.Areas.NORWAY) light.intensity = 2.2f;
+                if (weather == ConditionTypes.Weather.Rain) { light.intensity = 1.7f; SetVolumetric(volumetric, 0.09f); }
+                if (weather == ConditionTypes.Weather.Fog) { light.intensity = 0.4f; SetVolumetric(volumetric, 0.09f); }
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Remote car headlights: " + e.Message); }
+        }
+
         void Strip()
         {
+            // Dónde van los faros (lo usa un script del coche que se quita a continuación).
+            headlightAt = Root.GetComponentInChildren<HeadlightManager>(true)?.HeadlightPosition;
+
             // Datos de las ruedas para animarlas.
             foreach (var w in Root.GetComponentsInChildren<Wheel>(true))
                 if (w.modelTransform) wheels.Add((w.modelTransform, w.maxSteeringAngle, Mathf.Max(0.2f, w.radius)));
@@ -120,32 +160,50 @@ namespace ArtOfRallyMultijugador
                     wheelsRoot.GetChild(i).localPosition += Vector3.down * 0.1f;
         }
 
-        void ApplyLivery(string prefabName, Livery livery)
+        /// <summary>
+        /// Pinta la carrocería con la librea del piloto. Se usa un MaterialPropertyBlock por
+        /// renderer: tiene prioridad sobre el material (que el juego comparte y modifica para el
+        /// coche local) y se puede volver a aplicar si la librea llega o cambia más tarde.
+        /// </summary>
+        public void ApplyLivery(string prefabName, Livery livery)
         {
+            if (!Root) return;
             Texture tex = null;
+            string source;
             try
             {
                 if (livery != null) tex = livery.LoadLiveryTexture(prefabName);
-                if (tex == null) tex = new Livery(prefabName).LoadLiveryTexture(prefabName);
+                source = livery == null ? "sin datos" : livery.Type + " '" + livery.Name + "'";
             }
-            catch { }
-            var carShader = Shader.Find("Custom/CarShader1");
+            catch (System.Exception e) { source = "error: " + e.Message; }
+            if (tex == null)
+            {
+                try { tex = new Livery(prefabName).LoadLiveryTexture(prefabName); } catch { }
+                source += " -> genérica";
+            }
+
+            int painted = 0;
+            var block = new MaterialPropertyBlock();
             foreach (var r in Root.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var mats = r.materials; // instancias propias: no tocar el material del coche local
-                foreach (var m in mats)
-                {
-                    if (m == null || m.shader == null) continue;
-                    if (carShader != null && m.shader == carShader)
-                    {
-                        bool isWheel = r.gameObject.name.Length == 2 && r.gameObject.name[0] == 'w';
-                        if (tex != null && !isWheel) m.SetTexture(MainTex, tex);
-                        if (m.HasProperty(Dirtyness)) m.SetFloat(Dirtyness, 0.15f);
-                    }
-                }
-                r.materials = mats;
+                var mat = r.sharedMaterial;
+                if (mat == null || mat.shader == null || mat.shader.name != CarShaderName) continue;
+                bool isWheel = r.gameObject.name.Length == 2 && r.gameObject.name[0] == 'w';
+                r.GetPropertyBlock(block);
+                if (tex != null && !isWheel) { block.SetTexture(MainTex, tex); painted++; }
+                if (mat.HasProperty(Dirtyness)) block.SetFloat(Dirtyness, 0.15f);
+                r.SetPropertyBlock(block);
+                block.Clear();
             }
+            LiveryKey = LiveryKeyOf(livery);
+            Plugin.Log.LogInfo($"Remote car livery {prefabName}: {source} (texture {(tex ? tex.name : "none")}, {painted} parts).");
         }
+
+        const string CarShaderName = "Custom/CarShader1";
+
+        /// <summary>Identifica la librea aplicada, para volver a pintar si cambia.</summary>
+        public string LiveryKey { get; private set; } = "";
+        public static string LiveryKeyOf(Livery l) => l == null ? "" : l.Type + "|" + l.Name + "|" + l.TexturePath;
 
         public void SetCollisions(bool on)
         {
