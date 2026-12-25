@@ -28,10 +28,12 @@ namespace ArtOfRallyMultijugador
             bool collisions = Plan.Collisions;
             foreach (var p in Peers.Values)
             {
-                bool wanted = p.RaceId == Plan.RaceId && p.Buffer.Count > 0 && p.Phase >= Phase.PreStage
+                // Quien abandona desaparece (no queda como obstáculo en la parrilla o en el tramo).
+                bool wanted = p.RaceId == Plan.RaceId && p.Buffer.Count > 0 && p.Phase >= Phase.PreStage && p.Phase != Phase.Dnf
                               && !string.IsNullOrEmpty(p.CarPrefab) && now - p.LastSeen < 5f;
                 if (!wanted)
                 {
+                    if (p.Car != null && p.Phase == Phase.Dnf) { p.Car.Destroy(); p.Car = null; }
                     if (p.Car != null && now - p.LastSeen >= 5f) { p.Car.Destroy(); p.Car = null; }
                     continue;
                 }
