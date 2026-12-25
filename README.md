@@ -26,6 +26,7 @@ Windows, en Linux nativo y con Proton.
 - **Modo espectador**: al terminar, las cámaras de la repetición siguen a quien siga en el tramo.
 - **«Otra carrera»** sin salir de la sala.
   - Quien entra con una carrera en marcha ve su clasificación y se une a la siguiente.
+- **Menú principal** separado en «un jugador», con los modos del juego, y «multijugador».
 
 Todo se maneja con el teclado o el mando, con pantallas hechas a partir de las del propio juego.
 
