@@ -213,7 +213,7 @@ namespace ArtOfRallyMultijugador
         /// </summary>
         void DrawRaceHud()
         {
-            if (!InRoom || gridScreen && gridScreen.InStack) return;
+            if (!InRoom || gridScreen && gridScreen.InStack || ResultsScreenOpen) return;
             var em = ExistingEventManager();
             // Los nombres sobre los coches solo con la carrera en marcha: antes de la salida, en la
             // pausa o en los resultados se solaparían con los menús del juego.
