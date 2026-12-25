@@ -1,0 +1,183 @@
+using System.Collections.Generic;
+using Cinemachine;
+using Steamworks;
+using UnityEngine;
+using UnityEngine.Playables;
+
+namespace ArtOfRallyMultijugador
+{
+    /// <summary>
+    /// Modo espectador: con tu carrera terminada y los resultados abiertos, la cámara sigue en
+    /// directo a quien siga en el tramo con las cámaras de la repetición del juego, en su modo
+    /// automático (helicóptero, fijas y travelling, cambiando de plano cada pocos segundos) o solo
+    /// helicóptero. Al llegar o abandonar el piloto seguido pasa al siguiente; sin nadie en el
+    /// tramo, vuelve la cámara del juego alrededor de tu coche.
+    /// </summary>
+    public sealed partial class Mp
+    {
+        List<CinemachineVirtualCamera> specCinematic, specHeli;
+        readonly Dictionary<CinemachineVirtualCamera, int> specPriorities = new Dictionary<CinemachineVirtualCamera, int>();
+        CinemachineVirtualCamera specLive;
+        Transform specAnchor, specLiveTarget;
+        float specSwitchAt;
+        int specDropLookAtFrame = -1;
+        float specFarClip = -1f, specFov = -1f;
+        Camera specMain;            // cámara a la que se le restauran (no la del menú si se sale)
+
+        /// <summary>Pilotos que se pueden seguir (en el tramo), en orden de parrilla.</summary>
+        internal readonly List<CSteamID> SpecIds = new List<CSteamID>();
+        internal CSteamID SpecTarget;
+        internal bool Spectating;
+        internal bool SpecHeliOnly;
+
+        void TickSpectator(float now)
+        {
+            bool want = InMpStage && ResultsScreenOpen && LocalPhase >= Phase.Finished;
+            if (want) RefreshSpecIds();
+            if (!want || SpecIds.Count == 0) { if (Spectating) StopSpectating(); return; }
+            if (!SpecIds.Contains(SpecTarget)) SpecTarget = LeaderAmong(SpecIds);
+            var target = SpecTransform(SpecTarget);
+            if (!target) return;
+            if (!Spectating)
+            {
+                if (!FindReplayCameras()) return;
+                Spectating = true;
+                Plugin.Log.LogInfo("Espectador: siguiendo a " + NameOf(SpecTarget) + ".");
+                SetSpecLive(PickSpecCamera(), target);
+            }
+            else if (target != specLiveTarget || !specLive) SetSpecLive(PickSpecCamera(), target);
+            else if (!SpecHeliOnly && now >= specSwitchAt) SetSpecLive(PickSpecCamera(), target);
+            // Como el juego: el travelling deja de mirar al coche un fotograma después de empezar.
+            if (specDropLookAtFrame >= 0 && Time.frameCount >= specDropLookAtFrame)
+            {
+                if (specLive) specLive.LookAt = null;
+                specDropLookAtFrame = -1;
+            }
+        }
+
+        /// <summary>Cambia de modo de cámara (automática o helicóptero) con un plano nuevo.</summary>
+        internal void SetSpecHeliOnly(bool heli)
+        {
+            SpecHeliOnly = heli;
+            if (Spectating && specLiveTarget) SetSpecLive(PickSpecCamera(), specLiveTarget);
+        }
+
+        void RefreshSpecIds()
+        {
+            SpecIds.Clear();
+            foreach (var g in Plan.Grid)
+            {
+                var id = new CSteamID(g);
+                if (id == Me || !Peers.TryGetValue(g, out var p)) continue;
+                if (p.Phase == Phase.Racing && p.Car != null && p.Car.Root) SpecIds.Add(id);
+            }
+        }
+
+        CSteamID LeaderAmong(List<CSteamID> ids)
+        {
+            var best = ids[0];
+            foreach (var id in ids)
+                if (Peers[id.m_SteamID].Progress > Peers[best.m_SteamID].Progress) best = id;
+            return best;
+        }
+
+        Transform SpecTransform(CSteamID id) =>
+            Peers.TryGetValue(id.m_SteamID, out var p) && p.Car != null && p.Car.Root ? p.Car.Root.transform : null;
+
+        bool FindReplayCameras()
+        {
+            if (specCinematic != null && specCinematic.Count > 0 && specCinematic[0]) return true;
+            specCinematic = new List<CinemachineVirtualCamera>();
+            specHeli = new List<CinemachineVirtualCamera>();
+            specPriorities.Clear();
+            var root = GameObject.Find("ReplayCameras");
+            if (!root) { Plugin.Log.LogWarning("Espectador: no están las cámaras de la repetición."); return false; }
+            foreach (var cam in root.GetComponentsInChildren<CinemachineVirtualCamera>(true))
+            {
+                var type = cam.GetComponent<ReplayCameraType>();
+                if (!type) continue;
+                var b = type.cameraTypeBehaviour;
+                if (b == ReplayCameraType.CameraTypeBehaviour.GAMEPLAY) continue; // la de persecución no entra en el automático
+                if (b == ReplayCameraType.CameraTypeBehaviour.HELI) specHeli.Add(cam);
+                specCinematic.Add(cam);
+                specPriorities[cam] = cam.Priority;
+            }
+            if (!specAnchor) specAnchor = new GameObject("MP espectador (punto de cámara)").transform;
+            Plugin.Log.LogInfo($"Espectador: {specCinematic.Count} cámaras ({specHeli.Count} de helicóptero).");
+            return specCinematic.Count > 0;
+        }
+
+        CinemachineVirtualCamera PickSpecCamera()
+        {
+            var list = SpecHeliOnly && specHeli.Count > 0 ? specHeli : specCinematic;
+            if (list.Count == 1) return list[0];
+            CinemachineVirtualCamera cam;
+            do cam = list[Random.Range(0, list.Count)]; while (cam == specLive);
+            return cam;
+        }
+
+        /// <summary>Como ReplayCameraSwitcher.SetCameraLive, pero con el coche que se sigue.</summary>
+        void SetSpecLive(CinemachineVirtualCamera cam, Transform target)
+        {
+            var b = cam.GetComponent<ReplayCameraType>().cameraTypeBehaviour;
+            specDropLookAtFrame = -1;
+            switch (b)
+            {
+                case ReplayCameraType.CameraTypeBehaviour.STATIC_FIXED:
+                case ReplayCameraType.CameraTypeBehaviour.STATIC_PAN:
+                    specAnchor.position = Track.WaypointAhead(target.position, 6);
+                    cam.Follow = specAnchor;
+                    cam.LookAt = target;
+                    break;
+                case ReplayCameraType.CameraTypeBehaviour.DOLLY:
+                    specAnchor.position = Track.WaypointAhead(target.position, 6);
+                    var director = cam.GetComponent<PlayableDirector>();
+                    if (director) director.Play();
+                    cam.Follow = specAnchor;
+                    cam.LookAt = target;
+                    var path = cam.transform.parent ? cam.transform.parent.GetComponentInChildren<CinemachineSmoothPath>() : null;
+                    if (path) path.transform.position = specAnchor.position;
+                    specDropLookAtFrame = Time.frameCount + 1;
+                    break;
+                default:
+                    cam.Follow = target;
+                    cam.LookAt = target;
+                    break;
+            }
+            foreach (var c in specCinematic) if (c) c.Priority = c == cam ? 100 : 0; // por encima de la cámara de meta
+            specLive = cam;
+            specLiveTarget = target;
+            bool heliLike = b == ReplayCameraType.CameraTypeBehaviour.HELI;
+            specSwitchAt = Time.realtimeSinceStartup + (heliLike ? Random.Range(5f, 10f) : Random.Range(4f, 5f));
+
+            var main = Camera.main;
+            if (main)
+            {
+                if (specFarClip < 0f || specMain != main) { specMain = main; specFarClip = main.farClipPlane; specFov = main.fieldOfView; }
+                var w = (ConditionTypes.Weather)Plan.Weather;
+                bool day = w == ConditionTypes.Weather.Morning || w == ConditionTypes.Weather.Afternoon || w == ConditionTypes.Weather.Sunset;
+                main.farClipPlane = day ? 950f : 400f;
+                main.fieldOfView = cam.m_Lens.FieldOfView;
+            }
+        }
+
+        void StopSpectating()
+        {
+            Spectating = false;
+            specDropLookAtFrame = -1;
+            var player = ExistingEventManager()?.playerManager?.PlayerObject;
+            foreach (var kv in specPriorities)
+            {
+                if (!kv.Key) continue;
+                kv.Key.Priority = kv.Value;
+                if (player) kv.Key.Follow = kv.Key.LookAt = player.transform;
+            }
+            if (specMain && specFarClip >= 0f) { specMain.farClipPlane = specFarClip; specMain.fieldOfView = specFov; }
+            specMain = null;
+            specFarClip = specFov = -1f;
+            specLive = null;
+            specLiveTarget = null;
+            Plugin.Log.LogInfo("Espectador: vuelta a tu coche.");
+        }
+    }
+}

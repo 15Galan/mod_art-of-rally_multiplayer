@@ -93,6 +93,13 @@ namespace ArtOfRallyMultijugador
             return bestDist;
         }
 
+        /// <summary>Waypoint unos puntos por delante del más cercano a pos (donde el juego pone sus cámaras fijas).</summary>
+        public Vector3 WaypointAhead(Vector3 pos, int offset)
+        {
+            if (points == null) return pos;
+            return points[Mathf.Clamp(Nearest(pos, 0, points.Length - 1) + offset, 0, points.Length - 1)];
+        }
+
         public float TotalMeters => total;
 
         // ---- Usado por los pilotos de prueba para recorrer el tramo
