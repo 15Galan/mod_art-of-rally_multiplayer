@@ -164,23 +164,37 @@ namespace ArtOfRallyMultijugador
             items.Add(resultsAgain);
             items.Add(resultsBack);
             string key = Spectating + "|" + IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
-            if (key == resultsNavKey) return;
-            resultsNavKey = key;
-            KitScreen.LinkVertical(items);
+            if (key != resultsNavKey)
+            {
+                resultsNavKey = key;
+                KitScreen.LinkVertical(items);
+            }
+            KeepResultsSelection(items);
+        }
+
+        /// <summary>
+        /// Siempre hay algo elegido: al desactivarse un botón (el anfitrión antes del cierre) o
+        /// desaparecer un selector se suelta la selección, y sin ella no se podría hacer nada.
+        /// </summary>
+        void KeepResultsSelection(List<Selectable> items)
+        {
+            var es = EventSystem.current;
+            if (!es || !resultsScreen.IsTop) return;
+            var sel = es.currentSelectedGameObject;
+            Selectable first = null;
+            foreach (var s in items)
+            {
+                if (!s || !s.gameObject.activeInHierarchy || !s.IsInteractable()) continue;
+                if (s.gameObject == sel) return;
+                if (!first) first = s;
+            }
+            if (first) es.SetSelectedGameObject(first.gameObject);
         }
 
         /// <summary>«siguiendo» y «cámara»: solo mientras se mira a alguien que sigue en el tramo.</summary>
         void RefreshSpecSelectors()
         {
             bool show = Spectating;
-            if (!show && (specFollow.gameObject.activeSelf || specCamera.gameObject.activeSelf))
-            {
-                // Si estaba elegido un selector que desaparece, el foco pasa al primer botón.
-                var es = EventSystem.current;
-                var sel = es ? es.currentSelectedGameObject : null;
-                if (sel == specFollow.gameObject || sel == specCamera.gameObject)
-                    es.SetSelectedGameObject((IsHost ? resultsAgain : resultsBack).gameObject);
-            }
             specFollow.gameObject.SetActive(show);
             specCamera.gameObject.SetActive(show);
             if (!show) return;
