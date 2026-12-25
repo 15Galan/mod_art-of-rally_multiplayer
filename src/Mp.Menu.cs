@@ -66,6 +66,7 @@ namespace ArtOfRallyMultiplayer
             bool idle = top == panels.MainPanel || EntryScreenOpen || RoomScreenOpen;
             TickSinglePlayerStack();
             TickMainMenuSelection();
+            TickUpdatePrompt();
             TickEntryScreen();
             TickRoomScreen(now);
             TickAgainInMenu();

@@ -42,12 +42,26 @@ request*, la rama se prueba en el juego.
 
 ## Versiones
 
-- [Versionado semántico](https://semver.org/lang/es/). La versión está en:
-  - `<Version>` de `ArtOfRallyMultiplayer.csproj`;
-  - `Plugin.Version` (`src/Plugin.cs`).
+- [Versionado semántico](https://semver.org/lang/es/). La versión está solo en `<Version>` de
+  `ArtOfRallyMultiplayer.csproj`; el código la recibe al compilar (`Plugin.Version`).
+- **La sube la rama que trae los cambios**, en su propio commit (`chore: versión X.Y.Z`), si la
+  versión de `dev` ya está publicada:
+  - `fix/…`: sube el último número (`1.2.0` → `1.2.1`);
+  - `feat/…`: sube el del medio (`1.2.0` → `1.3.0`);
+  - si `dev` ya tiene una versión sin publicar, solo se sube si el cambio es de un nivel mayor
+    (una `feat/` sobre una `1.2.1` sin publicar la deja en `1.3.0`).
+- La versión llega igual a `dev` y a `master`; al publicar, la etiqueta `vX.Y.Z` marca el commit
+  de `master`.
 - `Plugin.ProtocolVersion` es la versión de los mensajes de red:
   - **se sube siempre** que cambia un mensaje (`src/Protocol.cs`, `Packet.Build` y su lectura);
   - jugadores con distinta versión de protocolo no pueden estar en la misma sala.
+
+Para publicar una versión:
+
+1. Une `dev` a `master` (`git merge --no-ff dev`).
+2. Etiqueta ese commit con la versión de `<Version>`: `git tag -a vX.Y.Z`.
+3. Genera el `.zip` con `./build-package.sh` y publícalo en una versión de GitHub con esa
+   etiqueta.
 
 ## Compilar y probar
 
@@ -75,6 +89,8 @@ debe dar avisos. Con el juego abierto, hay que reiniciarlo para cargar la DLL nu
   - el de Unity en Linux: `~/.config/unity3d/Funselektor Labs/art of rally/Player.log`;
   - el de Unity en Windows:
     `%USERPROFILE%\AppData\LocalLow\Funselektor Labs\art of rally\Player.log`.
+- **Actualización automática**: compila con `-p:Version=1.0.9` (o cualquier versión anterior
+  a la última publicada) para que el mod la ofrezca al arrancar.
 - Todo se tiene que poder manejar con teclado y mando: el mod no usa el ratón.
 
 Para generar el `.zip` de los jugadores: `./build-package.sh` (Linux con Nix). Descarga
@@ -188,6 +204,11 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
 - `feat/menu-un-jugador`
   - 🟢 Los modos del juego pasan a una pantalla «un jugador», separada de «multijugador» en el
     menú principal.
+- `feat/actualizacion-automatica`
+  - 🟢 Al arrancar, el mod busca una versión nueva en GitHub y ofrece instalarla.
+  - 🟢 La descarga se comprueba con su firma SHA-256 y la DLL se cambia al momento en Linux, o al
+    cerrar el juego en Windows y Proton.
+  - 🟡 Falta probar en Windows y Proton el cambio de la DLL al cerrar el juego.
 
 ### Errores conocidos
 
@@ -229,8 +250,3 @@ Mejoras:
   (los tuyos o los de las clasificaciones) en lugar de ir por la línea central como en un
   Scalextric.
   - Así conducen como una persona: frenan, derrapan y van a ritmo de récord.
-- **Actualización automática**: al arrancar, el mod comprueba en las versiones de GitHub si hay
-  una nueva.
-  - Avisa en el menú y, si el jugador acepta, descarga la DLL nueva y la instala para la próxima
-    vez que abra el juego.
-  - Así nadie se queda con una versión distinta a la de sus amigos.

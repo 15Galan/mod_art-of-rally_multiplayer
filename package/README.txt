@@ -73,6 +73,15 @@ LOS RESULTADOS
     clasificación en directo y entrarás en la siguiente.
 
 =====================================================================
+ACTUALIZAR
+=====================================================================
+
+Desde la v1.2.0, al abrir el juego el mod busca una versión nueva y, si
+la hay, pregunta si instalarla. Después basta con reiniciar el juego.
+Para no buscarlas, pon  CheckForUpdates = false  en
+    <carpeta del juego>/BepInEx/config/es.srgalan.artofrally.multiplayer.cfg
+
+=====================================================================
 PROBLEMAS
 =====================================================================
 
