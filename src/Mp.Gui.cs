@@ -174,11 +174,12 @@ namespace ArtOfRallyMultijugador
 
         // ---------------------------------------------------------- carrera
 
-        GUIStyle hudBox, hudTitle, hudSub, hudOk, hudRow, hudRowMe;
+        GUIStyle hudBox, hudRow, hudRight;
 
         /// <summary>
-        /// Un único panel compacto en el borde derecho: espera de salida,
-        /// clasificación en directo y resultado final. Así no tapa la interfaz del juego.
+        /// Panel compacto en el borde derecho, centrado (arriba a la derecha está el cronómetro y
+        /// arriba a la izquierda los menús del juego). Antes de la salida muestra quién está listo;
+        /// en carrera y al terminar, la clasificación: el orden de la lista ya dice la posición.
         /// </summary>
         void DrawRaceHud()
         {
@@ -191,74 +192,68 @@ namespace ArtOfRallyMultijugador
             var standings = Standings();
             if (standings.Count == 0) return;
 
-            if (hudTitle == null || hudTitle.font != S.Font)
+            if (hudRow == null || hudRow.font != S.Font)
             {
-                // Tamaños discretos: el panel acompaña, no compite con la interfaz del juego.
-                hudBox = new GUIStyle(S.HudBox) { padding = new RectOffset(12, 12, 8, 8) };
-                hudTitle = new GUIStyle(S.HudRow) { fontSize = 19 };
-                hudTitle.normal.textColor = S.Accent;
-                hudSub = new GUIStyle(S.HudRow) { fontSize = 14 };
-                hudSub.normal.textColor = S.MutedC;
-                hudRow = new GUIStyle(S.HudRow) { fontSize = 16 };
-                hudRowMe = new GUIStyle(S.HudRowMe) { fontSize = 16 };
-                hudOk = new GUIStyle(hudRow);
-                hudOk.normal.textColor = S.Ok;
+                hudBox = new GUIStyle { padding = new RectOffset(12, 12, 8, 8) };
+                hudRow = new GUIStyle(S.HudRow)
+                {
+                    fontSize = 16, fontStyle = FontStyle.Normal, alignment = TextAnchor.MiddleLeft,
+                    padding = new RectOffset(), margin = new RectOffset(), wordWrap = false, clipping = TextClipping.Clip,
+                };
+                hudRight = new GUIStyle(hudRow) { alignment = TextAnchor.MiddleRight };
+                hudBox.normal.background = S.HudBox.normal.background;
             }
 
             bool waiting = WaitingForStart && !GoReceived;
-            bool finished = LocalPhase == Phase.Finished || LocalPhase == Phase.Dnf;
-            string title;
+            bool beforeStart = WaitingForStart; // incluye «¡preparados!»
+            string header = null;
             if (waiting)
             {
                 CountReady(out int ready, out int total);
-                title = "esperando a los pilotos  " + ready + "/" + total;
+                header = "esperando a los pilotos  " + ready + "/" + total;
             }
-            else if (WaitingForStart) title = "¡preparados!";
-            else if (finished && standings.Count > 1)
-            {
-                int myPos = standings.FindIndex(s => s.id == Me) + 1;
-                title = LocalPhase == Phase.Dnf ? "abandono" : "terminas " + Ordinal(myPos) + " de " + standings.Count;
-            }
-            else title = "carrera";
-            string sub = Plan.Collisions ? null : "sin colisiones";
+            else if (beforeStart) header = "¡preparados!";
+            if (header != null && !Plan.Collisions) header += "  ·  sin colisiones";
             bool button = waiting && IsHost;
 
-            const float rowH = 22f, width = 290f;
-            float h = hudBox.padding.vertical + 28f + (sub != null ? 18f : 0f) + standings.Count * rowH + (button ? 46f : 0f);
-            // A la derecha y centrado en vertical: arriba a la derecha está el cronómetro del juego
-            // y arriba a la izquierda, sus menús.
-            GUILayout.BeginArea(new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h), hudBox);
-            GUILayout.Label(title, hudTitle);
-            if (sub != null) GUILayout.Label(sub, hudSub);
+            const float rowH = 24f, width = 290f, buttonH = 34f;
+            var pad = hudBox.padding;
+            float h = pad.vertical + (header != null ? rowH + 4f : 0f) + standings.Count * rowH + (button ? buttonH + 8f : 0f);
+            var box = new Rect(VW - width - 24f, (VH - h) * 0.5f, width, h);
+            GUI.Box(box, GUIContent.none, hudBox);
+
+            float x = box.x + pad.left, w = box.width - pad.horizontal, y = box.y + pad.top;
+            if (header != null)
+            {
+                hudRow.normal.textColor = S.MutedC;
+                GUI.Label(new Rect(x, y, w, rowH), header, hudRow);
+                y += rowH + 4f;
+            }
 
             int pos = 1;
             foreach (var s in standings)
             {
-                bool me = s.id == Me;
-                var style = me ? hudRowMe : hudRow;
+                // Mismo formato para todos; el piloto local solo cambia de color.
+                Color c = s.id == Me ? S.Accent : S.Text;
                 string right;
-                var rightStyle = style;
+                Color rightC = c;
                 if (s.phase == Phase.Finished) right = FormatTime(s.ms);
                 else if (s.phase == Phase.Dnf) right = "abandono";
                 else if (s.phase >= Phase.Racing) right = Mathf.RoundToInt(s.progress * 100f) + " %";
-                else if (s.phase == Phase.Ready) { right = "listo"; rightStyle = hudOk; }
+                else if (s.phase == Phase.Ready) { right = "listo"; rightC = S.Ok; }
                 else right = PhaseText(s.phase);
-                // Antes de la salida no hay posiciones: solo la lista de pilotos
-                string left = (waiting || WaitingForStart ? "" : pos + ".  ") + Trim(s.name, 16);
-                GUILayout.BeginHorizontal(GUILayout.Height(rowH));
-                GUILayout.Label(left, style);
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(right, rightStyle);
-                GUILayout.EndHorizontal();
+
+                float rightW = Mathf.Min(w * 0.45f, hudRight.CalcSize(new GUIContent(right)).x);
+                string left = (beforeStart ? "" : pos + ".  ") + Trim(s.name, 18);
+                hudRow.normal.textColor = c;
+                GUI.Label(new Rect(x, y, w - rightW - 8f, rowH), left, hudRow);
+                hudRight.normal.textColor = rightC;
+                GUI.Label(new Rect(x + w - rightW, y, rightW, rowH), right, hudRight);
+                y += rowH;
                 pos++;
             }
 
-            if (button)
-            {
-                GUILayout.Space(6f);
-                if (GUILayout.Button("dar la salida ya", S.ButtonAccent, GUILayout.Height(34f))) ForceGo();
-            }
-            GUILayout.EndArea();
+            if (button && GUI.Button(new Rect(x, y + 8f, w, buttonH), "dar la salida ya", S.ButtonAccent)) ForceGo();
         }
 
         void DrawNameTags(EventManager em)
