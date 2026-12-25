@@ -20,6 +20,7 @@ namespace ArtOfRallyMultijugador
             public float GarageReadyAt;  // momento en que marca «listo» en el garaje
             public bool OnGrid;
             public Vector3 GridPos;
+            public float GridDistance;
             public float Lateral, Lane;  // desplazamiento lateral inicial y carril de crucero
             public float Distance, Speed, MaxSpeed;
             public float StartedAt = -1f;
@@ -170,7 +171,8 @@ namespace ArtOfRallyMultijugador
                 Vector3 pos = ground + Vector3.up * carHeight;
                 b.GridPos = pos;
                 b.Rot = gridRot;
-                b.Distance = Track.DistanceAt(pos);
+                // Distancia por la carretera desde la casilla (detrás de la salida puede ser negativa).
+                b.Distance = b.GridDistance = Track.StartDistance - Grid.Back(slot);
                 Track.Sample(b.Distance, out Vector3 onPath, out Vector3 tan);
                 b.Lateral = Vector3.Dot(pos - onPath, Vector3.Cross(Vector3.up, tan).normalized);
                 b.Lane = Random.Range(-0.7f, 0.7f);
@@ -247,7 +249,7 @@ namespace ArtOfRallyMultijugador
                 Vector3 tan = ahead - back;
                 tan = tan.sqrMagnitude > 0.01f ? tan.normalized : b.Rot * Vector3.forward;
                 Vector3 right = Vector3.Cross(Vector3.up, tan).normalized;
-                float run = b.Distance - Track.DistanceAt(b.GridPos);
+                float run = b.Distance - b.GridDistance;
                 float lateral = Mathf.Lerp(b.Lateral, b.Lane, Mathf.Clamp01(run / 80f));
                 pos = mid + right * lateral;
                 float g = GroundY(pos, pos.y);
