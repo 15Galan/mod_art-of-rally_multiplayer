@@ -27,6 +27,7 @@ Windows, en Linux nativo y con Proton.
 - **«Otra carrera»** sin salir de la sala.
   - Quien entra con una carrera en marcha ve su clasificación y se une a la siguiente.
 - **Menú principal** separado en «un jugador», con los modos del juego, y «multijugador».
+- **Actualización automática**: al abrir el juego, ofrece instalar la versión nueva del mod.
 
 Todo se maneja con el teclado o el mando, con pantallas hechas a partir de las del propio juego.
 
@@ -47,6 +48,10 @@ están en el `README.txt` del `.zip` ([`package/README.txt`](package/README.txt)
 
 **Todos los pilotos necesitáis la misma versión del mod** y la versión de Steam del juego. Para
 correr en un país de un DLC, todos tenéis que tenerlo.
+
+A partir de la v1.2.0 no hace falta volver a instalarlo: al abrir el juego, el mod busca una
+versión nueva y, si la hay, ofrece instalarla. Se puede desactivar con `CheckForUpdates = false`
+en `BepInEx/config/es.srgalan.artofrally.multiplayer.cfg`.
 
 ## Compilar desde el código
 

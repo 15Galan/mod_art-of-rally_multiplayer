@@ -56,7 +56,11 @@ namespace ArtOfRallyMultiplayer
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
-        void Start() => InitSteam();
+        void Start()
+        {
+            InitSteam();
+            StartUpdateCheck();
+        }
 
         void OnDestroy()
         {

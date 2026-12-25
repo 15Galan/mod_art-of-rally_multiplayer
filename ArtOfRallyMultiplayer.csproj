@@ -5,7 +5,8 @@
     <AssemblyName>ArtOfRallyMultiplayer</AssemblyName>
     <RootNamespace>ArtOfRallyMultiplayer</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Version>1.1.0</Version>
+    <!-- Versión del mod: la sube la rama que trae los cambios (ver CONTRIBUTING.md). -->
+    <Version>1.2.0</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -51,7 +52,25 @@
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)/UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Cinemachine"><HintPath>$(ManagedDir)/Cinemachine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.DirectorModule"><HintPath>$(ManagedDir)/UnityEngine.DirectorModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(ManagedDir)/UnityEngine.UnityWebRequestModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
+
+  <!--
+    La versión del mod está solo en <Version> (X.Y.Z, numérica: la que exige BepInEx). Al compilar
+    se lleva al código como Plugin.Version. Para probar con otra: -p:Version=1.0.9.
+  -->
+  <Target Name="BuildVersionFile" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_BuildVersionFile>$(IntermediateOutputPath)BuildVersion.g.cs</_BuildVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_BuildVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// Generado al compilar a partir de &lt;Version&gt; (ver ArtOfRallyMultiplayer.csproj).;namespace ArtOfRallyMultiplayer;{;    internal static class BuildVersion;    {;        internal const string Version = &quot;$(Version)&quot;%3B;    };}" />
+    <ItemGroup>
+      <Compile Include="$(_BuildVersionFile)" />
+      <FileWrites Include="$(_BuildVersionFile)" />
+    </ItemGroup>
+  </Target>
 
   <!-- dotnet build -p:Install=true copia la DLL a BepInEx/plugins -->
   <Target Name="InstallPlugin" AfterTargets="Build" Condition="'$(Install)' == 'true'">
