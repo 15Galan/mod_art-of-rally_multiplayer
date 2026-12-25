@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ArtOfRallyMultiplayer
@@ -69,8 +70,10 @@ namespace ArtOfRallyMultiplayer
             Ui.KitScreen.LinkVertical(singleModes, wrap: true);
             // Al abrirla se rehace por si algún modo ha dejado de estar disponible.
             singleScreen.Pushed = () => Ui.KitScreen.LinkVertical(singleModes, wrap: true);
-            // El menú principal selecciona siempre su primer botón al abrirse (era «carrera»).
+            // El menú principal seleccionaba siempre su primer botón al abrirse («carrera»). Ahora
+            // empieza en «un jugador» y, al volver, recuerda el último botón usado (p. ej. «multijugador»).
             main.FirstSelected = singleButton.gameObject;
+            main.AlwaysResetLastSelected = false;
             CollectMainMenuTargets(column);
             Plugin.Log.LogInfo("Single player modes moved to the 'un jugador' screen.");
             return singleButton;
@@ -105,6 +108,23 @@ namespace ArtOfRallyMultiplayer
             singleScreen.Panel.FirstSelected = (mode ? mode : singleModes[0]).gameObject;
             Traverse.Create(singleScreen.Panel).Field("LastSelected").SetValue(null);
             Plugin.Log.LogInfo($"'un jugador' screen inserted under '{above.name}'.");
+        }
+
+        /// <summary>
+        /// Al volver de un tramo, el juego abre el menú principal antes de que el mod lo reorganice y
+        /// selecciona «carrera», que acaba en la pantalla «un jugador» (oculta): sin nada a la vista
+        /// seleccionado, se selecciona «un jugador».
+        /// </summary>
+        void TickMainMenuSelection()
+        {
+            if (!singleButton || TopPanel() != panels.MainPanel) return;
+            var es = EventSystem.current;
+            if (!es) return;
+            var sel = es.currentSelectedGameObject;
+            if (sel && sel.activeInHierarchy && sel.transform.IsChildOf(panels.MainPanel.transform)) return;
+            singleButton.CanMakeSound = false;
+            es.SetSelectedGameObject(singleButton.gameObject);
+            singleButton.CanMakeSound = true;
         }
 
         bool IsSinglePlayerPanel(Panel p) =>
