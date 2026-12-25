@@ -169,4 +169,25 @@ namespace ArtOfRallyMultijugador
             if (Mp.I != null && Mp.I.InMpStage && text != null) text = text.Replace(" | ", "  ·  ");
         }
     }
+
+    /// <summary>
+    /// Las casillas de atrás quedan detrás del punto de salida, donde el juego cree que vas marcha
+    /// atrás o fuera de la carretera y recoloca el coche. Mientras se esté en la zona de parrilla no
+    /// se comprueba; al pasar el punto de salida vuelve la comprobación normal.
+    /// </summary>
+    [HarmonyPatch(typeof(OutOfBoundsManager), "FixedUpdate")]
+    internal static class GridOutOfBoundsPatch
+    {
+        static bool Prefix()
+        {
+            try
+            {
+                var mp = Mp.I;
+                if (mp == null || !mp.InMpStage) return true;
+                var car = Mp.ExistingEventManager()?.playerManager?.PlayerObject;
+                return !(car && Grid.InGridZone(car.transform.position, mp.Plan.Forward));
+            }
+            catch { return true; }
+        }
+    }
 }

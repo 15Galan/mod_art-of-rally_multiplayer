@@ -568,6 +568,18 @@ namespace ArtOfRallyMultijugador
         internal static Transform Spawn(bool forward) =>
             GameObject.Find(forward ? "SpawnPositionForward" : "SpawnPositionReverse")?.transform;
 
+        /// <summary>¿Está en la zona de parrilla? (detrás del punto de salida, sin alejarse de ella)</summary>
+        public static bool InGridZone(Vector3 pos, bool forward)
+        {
+            var spawn = Spawn(forward);
+            if (!spawn) return false;
+            Vector3 d = pos - spawn.position;
+            Vector3 fwd = Flat(spawn.forward, Vector3.forward);
+            float along = Vector3.Dot(d, fwd);
+            float side = Vector3.Dot(d, Vector3.Cross(Vector3.up, fwd));
+            return along < 0.5f && along > -(Length(6) + 8f) && Mathf.Abs(side) < 8f;
+        }
+
         /// <summary>
         /// Punto del suelo y orientación de una casilla. Sigue la línea central de la carretera
         /// (los waypoints del juego) y, si no la hay, la orientación del punto de salida.
