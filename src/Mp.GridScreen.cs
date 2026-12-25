@@ -91,6 +91,7 @@ namespace ArtOfRallyMultijugador
         {
             if (!InMpStage || gridShownAt < 0f || gridStarted) return;
             if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
+            MoveGridCamera(now);
             if (!gridScreen || !gridScreen.InStack || now < nextGridRefresh) return;
             nextGridRefresh = now + 0.25f;
             RefreshGridScreen();
@@ -133,6 +134,41 @@ namespace ArtOfRallyMultijugador
             gridNote.text = arrived < total
                 ? "Esperando a que carguen todos (" + arrived + "/" + total + ")…" + (IsHost ? "  La salida será en " + Mathf.CeilToInt(left) + " s como mucho." : "")
                 : "¡Todos en la parrilla! La salida es en unos segundos.";
+        }
+
+        /// <summary>
+        /// Plano abierto de la parrilla, alto y desde delante a un lado, girando despacio. La parrilla
+        /// queda a la derecha de la pantalla (a la izquierda está la lista). Durante la «introducción»
+        /// el juego no mueve la cámara, así que basta con colocarla en cada fotograma.
+        /// </summary>
+        void MoveGridCamera(float now)
+        {
+            var cam = Camera.main;
+            var pm = GameEntryPoint.EventManager?.playerManager;
+            if (!cam || pm?.PlayerObject == null || !GridOffset(out Vector3 off)) return;
+            var rig = cam.transform.parent ? cam.transform.parent : cam.transform;
+            var car = pm.PlayerObject.transform;
+            Vector3 fwd = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+            Vector3 centre = car.position - right * off.x - fwd * off.z;
+            float length = Grid.Length(Plan.Grid.Count);
+
+            float yaw = 38f + 12f * Mathf.Sin((now - gridShownAt) * 0.12f);
+            Vector3 dir = Quaternion.AngleAxis(yaw, Vector3.up) * fwd;
+            float dist = 13f + length * 0.7f;
+            Vector3 pos = centre + dir * dist + Vector3.up * (5f + length * 0.25f);
+            Vector3 look = centre + Vector3.up * 0.5f;
+            Vector3 camRight = Vector3.Cross(Vector3.up, (look - pos).normalized);
+            look -= camRight * dist * 0.3f; // la parrilla, a la derecha de la pantalla
+            // Se mueve el soporte de la cámara (como la introducción del juego) sin tocar la cámara.
+            var rot = Quaternion.LookRotation(look - pos, Vector3.up);
+            if (rig != cam.transform)
+            {
+                rot *= Quaternion.Inverse(cam.transform.localRotation);
+                pos -= rot * cam.transform.localPosition;
+            }
+            rig.SetPositionAndRotation(pos, rot);
+            cam.fieldOfView = 50f;
         }
 
         static string GridStateText(Phase p)

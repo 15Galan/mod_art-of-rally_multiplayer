@@ -563,6 +563,9 @@ namespace ArtOfRallyMultijugador
             return new Vector3(x, 0f, z);
         }
 
+        /// <summary>Distancia entre la primera y la última casilla (m).</summary>
+        public static float Length(int count) => count <= 1 ? 0f : (count - 1) * RowGap * 0.5f;
+
         /// <summary>Aplica la casilla al coche, ajustando la altura al terreno.</summary>
         public static void Apply(PlayerManager pm, Vector3 local)
         {
