@@ -15,7 +15,8 @@ namespace ArtOfRallyMultijugador
         KitScreen resultsScreen;
         Text resultsHeading, resultsSub, resultsNote;
         readonly List<KitRow> resultsRows = new List<KitRow>();
-        KitButton resultsBack;
+        KitButton resultsAgain, resultsBack;
+        bool againAfterMenu;        // (anfitrión) al llegar al menú, a las condiciones
         float nextResultsRefresh;
         string resultsNavKey;
 
@@ -34,7 +35,7 @@ namespace ArtOfRallyMultijugador
             if (!Kit.Init(pm)) return;
             if (!resultsScreen) BuildResultsScreen(pm);
             resultsScreen.Panel.IsBasePanel = true; // «atrás» no la cierra
-            resultsScreen.Panel.FirstSelected = resultsBack.gameObject;
+            resultsScreen.Panel.FirstSelected = (IsHost ? resultsAgain : resultsBack).gameObject;
             resultsNavKey = null;
             nextResultsRefresh = 0f;
             RefreshResultsScreen();
@@ -59,8 +60,33 @@ namespace ArtOfRallyMultijugador
             }
             KitScreen.Space(col, 24f);
             resultsNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
+            resultsAgain = KitButton.Create(col, "otra carrera", HostAgain);
             resultsBack = KitButton.Create(col, "volver a la sala", LeaveToRoom);
             resultsScreen = s;
+        }
+
+        /// <summary>Anfitrión: todos vuelven al menú y él a la pantalla de condiciones (las de antes).</summary>
+        void HostAgain()
+        {
+            if (!IsHost || !RaceOver || Plan == null) return;
+            Broadcast(Packet.Build(Msg.Again, w => w.Write(Plan.RaceId)), true);
+            Plugin.Log.LogInfo("Otra carrera.");
+            againAfterMenu = true;
+            AbandonAndLeave();
+        }
+
+        void OnAgain(int raceId)
+        {
+            if (Plan == null || Plan.RaceId != raceId || !InMpStage) return;
+            AbandonAndLeave(); // el anfitrión abre las condiciones y se ven al llegar a la sala
+        }
+
+        /// <summary>Anfitrión de vuelta en la sala tras «otra carrera»: abre las condiciones.</summary>
+        void TickAgainInMenu()
+        {
+            if (!againAfterMenu || !RoomScreenOpen) return;
+            againAfterMenu = false;
+            if (IsHost) HostBeginSetup();
         }
 
         /// <summary>Vuelve al menú (y de ahí a la sala) sin esperar a nadie.</summary>
@@ -116,13 +142,15 @@ namespace ArtOfRallyMultijugador
             }
 
             float closing = RaceEndCountdown;
-            resultsNote.text = RaceOver ? (IsHost ? "Carrera terminada." : "Carrera terminada. El anfitrión puede preparar otra.")
+            resultsNote.text = RaceOver ? (IsHost ? "Carrera terminada. Puedes preparar otra." : "Carrera terminada. El anfitrión puede preparar otra.")
                 : closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s."
                 : "Esperando a los demás…";
 
+            resultsAgain.gameObject.SetActive(IsHost);
+            resultsAgain.SetEnabled(RaceOver);
             resultsBack.SetEnabled(!IsHost || RaceOver);
-            var items = new List<Selectable> { resultsBack };
-            string key = resultsBack.IsInteractable() ? "1" : "0";
+            var items = new List<Selectable> { resultsAgain, resultsBack };
+            string key = IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
             if (key == resultsNavKey) return;
             resultsNavKey = key;
             KitScreen.LinkVertical(items);

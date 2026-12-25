@@ -64,6 +64,7 @@ namespace ArtOfRallyMultijugador
             bool idle = top == panels.MainPanel || EntryScreenOpen || RoomScreenOpen;
             TickEntryScreen();
             TickRoomScreen(now);
+            TickAgainInMenu();
             TickConditionsScreen();
             TickGarageScreen(now);
             TickLineup(now);

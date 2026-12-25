@@ -37,6 +37,7 @@ namespace ArtOfRallyMultijugador
         Countdown = 13,
         RaceEnd = 14,   // ha llegado el primero: cuenta atrás para cerrar la carrera
         RaceOver = 15,  // carrera cerrada
+        Again = 16,     // otra carrera: todos al menú y a las condiciones
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
