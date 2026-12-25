@@ -175,6 +175,38 @@ namespace ArtOfRallyMultijugador
         // ---------------------------------------------------------- carrera
 
         GUIStyle hudBox, hudRow, hudRight;
+        Texture2D hudBg;
+        bool hudBgFromGame;
+        float hudBgNextTry;
+
+        /// <summary>
+        /// Fondo del panel: el mismo gris semiopaco que el del cronómetro del juego (se lee de su HUD;
+        /// mientras no se encuentra, se usa uno parecido).
+        /// </summary>
+        void UpdateHudBackground()
+        {
+            if (hudBgFromGame && hudBg) return;
+            if (hudBg && Time.realtimeSinceStartup < hudBgNextTry) return;
+            hudBgNextTry = Time.realtimeSinceStartup + 2f;
+            var colour = new Color(0.27f, 0.27f, 0.27f, 0.55f);
+            try
+            {
+                var hud = FindObjectOfType<HudManager>();
+                var bg = hud ? hud.transform.Find("TimeHud/Background") : null;
+                var img = bg ? bg.GetComponent<UnityEngine.UI.Image>() : null;
+                if (img)
+                {
+                    colour = img.color;
+                    hudBgFromGame = true;
+                    Plugin.Log.LogInfo("Fondo del panel de carrera tomado del cronómetro: " + colour);
+                }
+            }
+            catch { }
+            if (!hudBg) hudBg = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            hudBg.SetPixel(0, 0, colour);
+            hudBg.Apply();
+            hudBox.normal.background = hudBg;
+        }
 
         /// <summary>
         /// Panel compacto en el borde derecho, centrado (arriba a la derecha está el cronómetro y
@@ -201,8 +233,10 @@ namespace ArtOfRallyMultijugador
                     padding = new RectOffset(), margin = new RectOffset(), wordWrap = false, clipping = TextClipping.Clip,
                 };
                 hudRight = new GUIStyle(hudRow) { alignment = TextAnchor.MiddleRight };
-                hudBox.normal.background = S.HudBox.normal.background;
+                hudBg = null;
+                hudBgFromGame = false;
             }
+            UpdateHudBackground();
 
             bool waiting = WaitingForStart && !GoReceived;
             bool beforeStart = WaitingForStart; // incluye «¡preparados!»
