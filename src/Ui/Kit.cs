@@ -19,11 +19,12 @@ namespace ArtOfRallyMultijugador.Ui
         const string BodyPath = "Choose Car/Specs/History";
         const string ButtonPath = "Race/VerticalLayoutGroup/Career (Button)";
         const string StageCardPath = "Time Attack/HorizontalLayout/StageInfo";
+        const string SpecsPath = "Choose Car/Specs";
         const string HeaderPath = "ExitGame/PanelConfirmation/Header1";
 
         static PanelManager panels;
         static Transform holder;     // contenedor inactivo donde se preparan los clones
-        static GameObject title, selector, row, info, body, button, header, stageCard;
+        static GameObject title, selector, row, info, body, button, header, stageCard, specs;
 
         internal static PanelManager Panels => panels;
         internal static bool Ready => panels && title && selector && row && button;
@@ -43,6 +44,7 @@ namespace ArtOfRallyMultijugador.Ui
             button = Find(root, ButtonPath);
             header = Find(root, HeaderPath);
             stageCard = Find(root, StageCardPath);
+            specs = Find(root, SpecsPath);
             if (!holder)
             {
                 var go = new GameObject("MP kit holder");
@@ -113,6 +115,7 @@ namespace ArtOfRallyMultijugador.Ui
         internal static GameObject RowTemplate => row;
         internal static GameObject ButtonTemplate => button;
         internal static GameObject StageCardTemplate => stageCard;
+        internal static GameObject SpecsTemplate => specs;
 
         /// <summary>Tipos de texto disponibles, cada uno clonado de un texto real del juego.</summary>
         internal enum TextKind { Title, Header, Body, Info }
