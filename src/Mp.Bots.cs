@@ -29,7 +29,7 @@ namespace ArtOfRallyMultijugador
         }
 
         readonly Dictionary<ulong, Bot> bots = new Dictionary<ulong, Bot>();
-        Vector3 gridOrigin; Quaternion gridRot; float carHeight; bool gridKnown;
+        float carHeight; bool gridKnown; // altura del coche sobre el suelo (la del coche local)
 
         static readonly string[] BotNames =
         {
@@ -148,14 +148,10 @@ namespace ArtOfRallyMultijugador
                 return;
             }
 
-            // Parrilla: se deduce de la casilla del coche local mientras sigue parado en ella.
-            if (!gridKnown && LocalPhase <= Phase.Ready && GridOffset(out Vector3 myOffset))
+            // Altura del coche sobre el suelo: la del coche local mientras sigue parado en su casilla.
+            if (!gridKnown && LocalPhase <= Phase.Ready)
             {
                 var car = pm.PlayerObject.transform;
-                gridRot = car.rotation;
-                Vector3 right = Vector3.ProjectOnPlane(car.right, Vector3.up).normalized;
-                Vector3 fwd = Vector3.ProjectOnPlane(car.forward, Vector3.up).normalized;
-                gridOrigin = car.position - right * myOffset.x - fwd * myOffset.z;
                 float g = GroundY(car.position, car.position.y - 0.5f);
                 carHeight = float.IsNaN(g) ? 0.5f : Mathf.Clamp(car.position.y - g, 0f, 1.5f);
                 gridKnown = true;
@@ -164,14 +160,14 @@ namespace ArtOfRallyMultijugador
 
             if (!b.OnGrid)
             {
+                // La misma casilla que calcularía ese piloto en su juego.
                 int slot = Plan.SlotOf(p.Id.m_SteamID);
-                Vector3 off = Grid.Offset(slot, Plan.Grid.Count);
-                Vector3 right = gridRot * Vector3.right, fwd = gridRot * Vector3.forward;
-                right = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
-                fwd = Vector3.ProjectOnPlane(fwd, Vector3.up).normalized;
-                Vector3 pos = gridOrigin + right * off.x + fwd * off.z;
-                float g = GroundY(pos, gridOrigin.y - carHeight);
-                if (!float.IsNaN(g)) pos.y = g + carHeight;
+                if (!Grid.Pose(slot, Plan.Grid.Count, Plan.Forward, pm.PlayerObject.transform, out Vector3 ground, out Quaternion gridRot))
+                {
+                    p.Phase = Phase.Loading;
+                    return;
+                }
+                Vector3 pos = ground + Vector3.up * carHeight;
                 b.GridPos = pos;
                 b.Rot = gridRot;
                 b.Distance = Track.DistanceAt(pos);
