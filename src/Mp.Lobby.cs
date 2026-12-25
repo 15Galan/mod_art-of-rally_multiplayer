@@ -111,6 +111,8 @@ namespace ArtOfRallyMultijugador
 
         KitScreen roomScreen;
         Text roomPlayersHeader, roomFriendsHeader, roomStatus;
+        Text liveHeader, liveSub, liveNote;
+        readonly List<KitRow> liveRows = new List<KitRow>();
         KitList roomPlayers, roomFriends;
         KitButton roomStart, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
@@ -149,6 +151,19 @@ namespace ArtOfRallyMultijugador
             roomFriendsHeader = Line(right, Kit.TextKind.Header, "amigos conectados", 640f, 40f);
             roomFriends = KitList.Create(right, "Amigos", 640f, 16);
             roomFriends.SetEmptyText("No hay amigos conectados en Steam.");
+
+            // En su lugar, mientras haya una carrera en marcha en la que no estás: su clasificación.
+            liveHeader = Line(right, Kit.TextKind.Header, "carrera en marcha", 640f, 40f);
+            liveSub = Line(right, Kit.TextKind.Info, "", 640f, 36f);
+            liveRows.Clear();
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                var row = KitRow.Create(right, false);
+                row.SetWidths(50f, 280f, 170f, 140f, 0f);
+                liveRows.Add(row);
+            }
+            KitScreen.Space(right, 10f);
+            liveNote = Line(right, Kit.TextKind.Info, "Entrarás en la siguiente carrera.", 640f, 40f);
 
             s.Pushed = () => { Error = null; roomNavKey = null; nextRoomRefresh = 0f; ForceFriendsRefresh(); };
             roomScreen = s;
@@ -224,10 +239,13 @@ namespace ArtOfRallyMultijugador
                 roomFriendIds.Add(id);
             }
 
+            RefreshLiveRace();
+
             // Estado y acciones
             roomStatus.text = !string.IsNullOrEmpty(Error) ? Error
                 : host ? (members.Count < 2 ? "Invita al menos a un piloto para empezar." : "Cuando estéis todos, empieza la carrera: tú eliges el tramo.")
                 : GuestHostChoosing ? "El anfitrión está eligiendo el tramo…"
+                : LiveRace != null ? "Hay una carrera en marcha: mira cómo va a la derecha."
                 : Plan != null ? ((Plan.Secret & RacePlan.SecretStage) != 0 ? "Tramo sorpresa: se desvela al cargar. ¡Elige coche!" : "Tramo elegido: " + Plan.StageName + ". ¡Elige coche!")
                 : "Esperando a que el anfitrión empiece la carrera…";
             roomStart.gameObject.SetActive(host);

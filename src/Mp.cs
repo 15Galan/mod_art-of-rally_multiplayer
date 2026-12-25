@@ -99,6 +99,9 @@ namespace ArtOfRallyMultijugador
             try { TickPause(now); }
             catch (Exception e) { LogOnce("Pausa: " + e); }
 
+            try { TickLiveRace(now); }
+            catch (Exception e) { LogOnce("Carrera en marcha: " + e); }
+
             try { TickRaceEnd(now); }
             catch (Exception e) { LogOnce("Cierre: " + e); }
 
@@ -298,7 +301,8 @@ namespace ArtOfRallyMultijugador
         {
             GuestHostChoosing = true;
             guestShowConditions = true;
-            ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
+            // Si vuelves antes de que se cierre, los demás siguen corriendo: en la sala verás cómo va.
+            if (RaceOver) ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
         }
 
         void OnPlan(RacePlan p)

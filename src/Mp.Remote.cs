@@ -6,6 +6,8 @@ namespace ArtOfRallyMultijugador
     {
         void OnSnapshot(Peer peer, Snapshot s, float now)
         {
+            // Desde la sala, de la carrera en marcha solo interesa el progreso (para la clasificación).
+            if (Plan == null && LiveRace != null && peer.RaceId == LiveRace.RaceId) { peer.Progress = s.Progress; return; }
             if (Plan == null || peer.RaceId != Plan.RaceId) return;
             float offset = now - s.Time;
             // Estimación del desfase de reloj: el mínimo observado (≈ latencia mínima), con deriva lenta.
