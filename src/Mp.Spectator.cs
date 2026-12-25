@@ -93,7 +93,7 @@ namespace ArtOfRallyMultijugador
             var active = specBrain.ActiveVirtualCamera;
             if (active == null || ReferenceEquals(active, specLive)) return;
             if (specIntruders.Add(active.Name))
-                Plugin.Log.LogWarning("Espectador: se impone la cámara " + active.Name + " (prioridad " + active.Priority + ") sobre " + specLive.name + ".");
+                Plugin.Log.LogWarning("Espectador: se impone la cámara " + active.Name + " (prioridad " + active.Priority + ") sobre " + specLive.name + (specLive.isActiveAndEnabled ? "" : " (apagada)") + ".");
             specLive.Priority = Mathf.Max(specLive.Priority, active.Priority + 1);
         }
 
@@ -154,7 +154,7 @@ namespace ArtOfRallyMultijugador
             specPriorities.Clear();
             var root = GameObject.Find("ReplayCameras");
             if (!root) { Plugin.Log.LogWarning("Espectador: no están las cámaras de la repetición."); return false; }
-            foreach (var cam in root.GetComponentsInChildren<CinemachineVirtualCamera>(true))
+            foreach (var cam in root.GetComponentsInChildren<CinemachineVirtualCamera>() /* como el juego: solo las encendidas */)
             {
                 var type = cam.GetComponent<ReplayCameraType>();
                 if (!type) continue;
@@ -173,7 +173,9 @@ namespace ArtOfRallyMultijugador
 
         CinemachineVirtualCamera PickSpecCamera()
         {
-            var list = SpecHeliOnly && specHeli.Count > 0 ? specHeli : specCinematic;
+            var list = SpecHeliOnly && specHeli.Exists(c => c && c.isActiveAndEnabled) ? specHeli : specCinematic;
+            list = list.FindAll(c => c && c.isActiveAndEnabled); // una apagada no cuenta para Cinemachine
+            if (list.Count == 0) return specLive ? specLive : specCinematic[0];
             if (list.Count == 1) return list[0];
             CinemachineVirtualCamera cam;
             do cam = list[Random.Range(0, list.Count)]; while (cam == specLive);
