@@ -52,6 +52,8 @@
     <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedDir)/UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Cinemachine"><HintPath>$(ManagedDir)/Cinemachine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.DirectorModule"><HintPath>$(ManagedDir)/UnityEngine.DirectorModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(ManagedDir)/UnityEngine.UnityWebRequestModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 
   <!--

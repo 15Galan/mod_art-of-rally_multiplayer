@@ -21,12 +21,15 @@ namespace ArtOfRallyMultiplayer
 
         internal static ManualLogSource Log;
         internal static BepInEx.Configuration.ConfigEntry<bool> TestDrivers;
+        internal static BepInEx.Configuration.ConfigEntry<bool> CheckForUpdates;
 
         private void Awake()
         {
             Log = Logger;
             TestDrivers = Config.Bind("Testing", "TestDrivers", false,
                 "Muestra en la sala el botón para añadir pilotos simulados (solo el anfitrión). Para probar el mod sin amigos.");
+            CheckForUpdates = Config.Bind("Updates", "CheckForUpdates", true,
+                "Al arrancar, busca en GitHub una versión nueva del mod y ofrece instalarla.");
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
             var root = new GameObject("Multiplayer");
