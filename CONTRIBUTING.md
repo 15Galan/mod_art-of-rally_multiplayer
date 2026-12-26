@@ -1,7 +1,7 @@
 # Cómo contribuir
 
-Gracias por echar una mano. Este documento recoge cómo se trabaja en el repositorio: ramas,
-commits, cómo probar los cambios en el juego y cómo está organizado el código.
+Gracias por echar una mano. Este documento recoge cómo se trabaja en el repositorio: *issues*,
+ramas, commits, cómo probar los cambios en el juego y cómo está organizado el código.
 
 ## Flujo de trabajo (GitFlow)
 
@@ -10,7 +10,8 @@ commits, cómo probar los cambios en el juego y cómo está organizado el códig
   - Y su `.zip` en las
     [versiones de GitHub](https://github.com/15Galan/mod_art-of-rally_multiplayer/releases).
 - `dev`: integración del trabajo terminado y probado.
-- `feat/<funcionalidad>` y `fix/<problema>`: salen de `dev` y vuelven a `dev`.
+- `feat/<número>-<funcionalidad>` y `fix/<número>-<problema>`: salen de `dev` y vuelven a `dev`.
+  - El número es el de su *issue* (ver [Organización del trabajo](#organización-del-trabajo)).
   - También `chore/`, `docs/`, `build/` o `refactor/` cuando no es ni lo uno ni lo otro.
 
 Nada se sube directamente a `dev` ni a `master`:
@@ -30,6 +31,8 @@ request*, la rama se prueba en el juego.
 
 - [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en español:
   `feat(espectador): …`, `fix(sala): …`, `docs: …`.
+- Si el commit es de un *issue* o una *pull request*, termina con su número entre paréntesis:
+  `docs(crossplay): idea propuesta para la v2.0 (#1)`.
 - El cuerpo explica el porqué, no solo el qué.
 - Sin líneas `Co-Authored-By`.
 
@@ -149,105 +152,59 @@ Flujo de una carrera:
    - los que llegan, por el tiempo del cronómetro del juego;
    - el resto, por su progreso en el tramo.
 
-## Hoja de ruta
+## Organización del trabajo
 
-Estado de cada tarea:
+El trabajo se organiza en GitHub, para que cada uno pueda ponerse cuando quiera sin tener que
+preguntar al otro:
 
-- 🔴 pendiente;
-- 🟡 en prueba: hecha, a falta de probarla en el juego;
-- 🟢 completada: unida a `dev`.
+- [*Issues*](https://github.com/15Galan/mod_art-of-rally_multiplayer/issues): cada error, propuesta
+  o tarea, con su conversación.
+- [*Milestones*](https://github.com/15Galan/mod_art-of-rally_multiplayer/milestones): en qué
+  versión del mod entra cada *issue*.
+  - **v1: multijugador completo**: los objetivos actuales del mod y sus modos de juego
+    multijugador.
+  - **v2: crossplay con Epic Games**: hacer compatible con Epic Games todo lo anterior, cuando
+    esté terminado.
+- Tablero de *Projects*: el estado de cada *issue*, en su columna «Status».
+  - 🔴 **Incompleto**: pendiente.
+  - 🟡 **Completando**: en proceso o en prueba.
+  - 🟢 **Completado**: terminado o descartado.
 
-El estado se actualiza en esta lista dentro de la propia rama, antes de unirla.
+### De la idea a `dev`
 
-- `fix/cursor-raton`
-  - 🟢 El cursor del ratón no se ve en la ventana de sala.
-- `fix/textos-estado`
-  - 🟢 Los textos de estado de pilotos y amigos se cortan.
-- `fix/personalizacion-coches`
-  - 🟢 Los coches remotos salen con la librea por defecto, no la elegida.
-- `feat/pilotos-de-prueba`
-  - 🟢 Pilotos simulados para probar sin amigos (`[Testing] TestDrivers`).
-- `fix/posicion-hud`
-  - 🟢 El panel de carrera tapa la interfaz del juego: llevarlo al borde derecho, centrado.
+1. **Todo empieza por un *issue***, con su plantilla: «error» o «propuesta». Nada se programa sin
+   él, aunque sea una idea que se haya comentado de palabra.
+2. **Se aprueba entre los dos**, sea un error o una propuesta: con un comentario de cada uno en el
+   *issue* («aprobado»). Hasta entonces se debate en los comentarios.
+   - Si se descarta, se cierra como *not planned*, con el motivo.
+3. **Asígnatelo antes de empezar** y pásalo a 🟡 Completando: así nadie trabaja dos veces en lo
+   mismo. Solo se coge un *issue* aprobado que no tenga a nadie asignado.
+4. **Una rama por *issue***, desde `dev`, con su número: `feat/22-rally-por-etapas`,
+   `fix/21-colisiones`.
+5. **Los commits lo mencionan** al final del título: `fix(colisiones): reparte el golpe según la
+   masa (#21)`.
+6. **La *pull request*** va contra `dev`, con `Closes #N` en la descripción: al unirla, el *issue*
+   se cierra solo y pasa a 🟢 Completado.
 
-### Modo multijugador propio
+### Antes de trabajar
 
-En lugar de sincronizar el menú de contrarreloj, el modo tiene pantallas propias hechas con piezas
-del juego (fuente, paneles, botones, selectores). Por dentro el tramo se sigue cargando con los datos
-de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada del jugador.
+Antes de empezar, de crear una rama o de unirla, consulta el estado del repositorio en GitHub:
 
-- `feat/kit-interfaz`
-  - 🟢 Piezas de interfaz (uGUI) clonadas del juego, con navegación por teclado y mando.
-- `feat/pantalla-sala`
-  - 🟢 Sala solo para amigos: pilotos, amigos, salas de los amigos, invitaciones y expulsiones.
-- `feat/pantalla-condiciones`
-  - 🟢 El anfitrión elige país, tramo, sentido, clima, categoría y colisiones (con «aleatorio»).
-  - 🟢 Los demás lo ven en directo.
-- `feat/pantalla-garaje`
-  - 🟢 Cada piloto elige coche y librea y marca «listo».
-  - 🟢 El primero en marcarlo pone en marcha 30 s de cuenta atrás.
-- `feat/parrilla-salida`
-  - 🟢 Parrilla tras la introducción, con salida automática.
-  - 🟢 Abandonar desde la pausa.
-  - 🟢 Sin fantasmas ni clasificaciones online.
-- `feat/pausa-multijugador`
-  - 🟢 La pausa no detiene la carrera.
-  - 🟢 Sin reiniciar ni modo foto.
-  - 🟢 «abandonar y salir» vuelve a la sala.
-- `feat/pantalla-resultados`
-  - 🟢 Cierre 60 s después del primero en meta.
-  - 🟢 Clasificación en directo, «otra carrera» y «volver a la sala».
-- `feat/modo-espectador`
-  - 🟢 Al terminar, cámaras de la repetición siguiendo en directo a los demás, cambiando de piloto.
-- `feat/camara-parrilla`
-  - 🟢 En la parrilla, la cámara enfoca al primero de la parrilla en lugar de a tu coche.
-- `feat/unirse-en-carrera`
-  - 🟢 Quien entra durante una carrera ve en la sala la clasificación en directo y se une a la siguiente.
-  - 🔴 Verla en directo como espectador, en lugar de solo la clasificación.
-- `feat/menu-un-jugador`
-  - 🟢 Los modos del juego pasan a una pantalla «un jugador», separada de «multijugador» en el
-    menú principal.
-- `feat/actualizacion-automatica`
-  - 🟢 Al arrancar, el mod busca una versión nueva en GitHub y ofrece instalarla.
-  - 🟢 La descarga se comprueba con su firma SHA-256 y la DLL se cambia al momento en Linux, o al
-    cerrar el juego en Windows y Proton.
-  - 🟡 Falta probar en Windows y Proton el cambio de la DLL al cerrar el juego.
+- `git fetch`, `gh issue list` y `gh pr list`: *issues* y *pull requests* nuevos, ramas nuevas o
+  actualizadas.
+- Cuenta qué ha cambiado antes de seguir, y cómo puede afectar a lo que vas a hacer:
+  - conflictos con tu rama;
+  - una versión o un protocolo que ya ha subido otra rama;
+  - trabajo que ya ha hecho o ha empezado otra persona.
 
-### Errores conocidos
+### Etiquetas
 
-- `fix/reinicio-rapido`
-  - 🟢 El atajo de reinicio rápido (cruceta abajo en el mando) reinicia el tramo solo para quien
-    lo pulsa: en contrarreloj, `ShortcutManager` llama a `RestartStage` al momento. Hay que
-    bloquearlo en multijugador; recolocar el coche y cambiar una rueda pinchada se mantienen.
-- `fix/colisiones`
-  - 🔴 Las colisiones no son simétricas: cada uno ve el coche del otro como un objeto cinemático
-    (de masa infinita), y el impacto solo mueve a quien lo nota en su juego.
-  - 🔴 El coche del anfitrión suele hacer de «tanque»: recibe el golpe, pero es el invitado quien
-    sale despedido.
-  - 🔴 Chocar por detrás no afecta al coche de delante: es como chocar con una pared que mantiene
-    su velocidad.
-- `fix/sonido-final`
-  - 🟢 Al terminar la carrera hay un ruido que petardea, como si se solapara la música o sonara
-    el coche (como antes los neumáticos).
-- `feat/coches-remotos-animados`
-  - 🟢 Los coches de los demás no giran las ruedas: son el modelo del garaje, sin sus scripts.
-  - 🟢 Tampoco encienden las luces de freno.
-- `fix/seleccion-gris`
-  - 🟢 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
-    hasta pasar por encima.
+Solo dicen de qué tipo es un *issue*; su estado está en el tablero.
 
-### Ideas
-
-Modos de juego, además de la carrera de un tramo que hay ahora:
-
-- **Rally por etapas**: varios tramos seguidos, como el modo carrera del juego.
-  - Clasificación por tiempo acumulado.
-  - Los daños se arrastran de un tramo a otro, con reparaciones entre tramos.
-- **Carrera por equipos**: la clasificación suma los tiempos o los puestos de cada equipo.
-
-Mejoras:
-
-- **Pilotos con fantasmas**: que los pilotos de prueba reproduzcan fantasmas de récords del juego
-  (los tuyos o los de las clasificaciones) en lugar de ir por la línea central como en un
-  Scalextric.
-  - Así conducen como una persona: frenan, derrapan y van a ritmo de récord.
+| Etiqueta        | Para qué                                                   |
+| --------------- | ---------------------------------------------------------- |
+| `bug`           | Algo no funciona como debería.                             |
+| `enhancement`   | Algo nuevo en el mod, o un cambio en cómo funciona.        |
+| `documentation` | Solo cambia la documentación o las herramientas.           |
+| `invalid`       | No era un error (se cierra como *not planned*).            |
+| `duplicate`     | Ya hay otro *issue* para lo mismo (se cierra enlazándolo). |
