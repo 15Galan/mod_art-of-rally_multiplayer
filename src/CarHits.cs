@@ -21,6 +21,8 @@ namespace ArtOfRallyMultiplayer
         const float MinImpulse = 50f;
         /// <summary>Margen (s) en el que dos choques con el mismo coche se cuentan como uno.</summary>
         const float SameHitWindow = 0.3f;
+        /// <summary>Empuje hacia arriba que se permite en un choque, en veces tu peso.</summary>
+        const float MaxLiftFactor = 1.5f;
         /// <summary>Tiempo mínimo entre dos entradas del registro.</summary>
         const float LogInterval = 1f;
 
@@ -53,6 +55,19 @@ namespace ArtOfRallyMultiplayer
             if (Vector3.Dot(j, body.worldCenterOfMass - other.worldCenterOfMass) < 0f) j = -j;
             Vector3 point = ContactPoint(c);
             float now = Time.realtimeSinceStartup;
+
+            // Sin cuñas: si el otro coche (que sigue su trayectoria pase lo que pase) mete el morro bajo
+            // el tuyo, la física solo puede separaros hacia arriba y te lanza por los aires. Del empuje
+            // hacia arriba solo queda lo justo para apoyarte en él (tu peso en este paso de física).
+            float lift = Vector3.Dot(j, Vector3.up);
+            float maxLift = body.mass * -Physics.gravity.y * Time.fixedDeltaTime * MaxLiftFactor;
+            if (lift > maxLift)
+            {
+                Vector3 cut = Vector3.up * (lift - maxLift);
+                body.AddForceAtPosition(-cut, point, ForceMode.Impulse);
+                j -= cut;
+            }
+            if (j.magnitude < MinImpulse) return;
 
             // Ya te ha llegado este choque desde el otro juego: se anula el de aquí.
             if (remoteHitUntil.TryGetValue(tag.Owner, out float until) && now < until)
