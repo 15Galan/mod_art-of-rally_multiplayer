@@ -96,6 +96,10 @@ namespace ArtOfRallyMultiplayer
         public float Progress;      // 0..1 a lo largo del tramo
         public float WheelSpeed;    // velocidad de giro de ruedas (rad/s)
         public float Steer;         // -1..1
+        public byte Flags;          // FlagBrake…
+
+        public const byte FlagBrake = 1;  // pisando el freno (luces de freno)
+        public bool Brake => (Flags & FlagBrake) != 0;
 
         public void Write(BinaryWriter w)
         {
@@ -103,7 +107,7 @@ namespace ArtOfRallyMultiplayer
             w.Write(Position.x); w.Write(Position.y); w.Write(Position.z);
             w.Write(Rotation.x); w.Write(Rotation.y); w.Write(Rotation.z); w.Write(Rotation.w);
             w.Write(Velocity.x); w.Write(Velocity.y); w.Write(Velocity.z);
-            w.Write(Progress); w.Write(WheelSpeed); w.Write(Steer);
+            w.Write(Progress); w.Write(WheelSpeed); w.Write(Steer); w.Write(Flags);
         }
 
         public static Snapshot Read(BinaryReader r)
@@ -112,7 +116,7 @@ namespace ArtOfRallyMultiplayer
             s.Position = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             s.Rotation = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             s.Velocity = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-            s.Progress = r.ReadSingle(); s.WheelSpeed = r.ReadSingle(); s.Steer = r.ReadSingle();
+            s.Progress = r.ReadSingle(); s.WheelSpeed = r.ReadSingle(); s.Steer = r.ReadSingle(); s.Flags = r.ReadByte();
             if (!Valid(s.Position) || !Valid(s.Velocity) || float.IsNaN(s.Rotation.w)) throw new InvalidDataException("snapshot");
             float m = Mathf.Sqrt(s.Rotation.x * s.Rotation.x + s.Rotation.y * s.Rotation.y + s.Rotation.z * s.Rotation.z + s.Rotation.w * s.Rotation.w);
             s.Rotation = m > 0.0001f ? new Quaternion(s.Rotation.x / m, s.Rotation.y / m, s.Rotation.z / m, s.Rotation.w / m) : Quaternion.identity;

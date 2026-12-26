@@ -17,7 +17,7 @@ namespace ArtOfRallyMultiplayer
         public const string Version = BuildVersion.Version;
 
         /// <summary>Versión del protocolo de red. Todos los jugadores deben tener la misma.</summary>
-        public const int ProtocolVersion = 6;
+        public const int ProtocolVersion = 7;
 
         internal static ManualLogSource Log;
         internal static BepInEx.Configuration.ConfigEntry<bool> TestDrivers;
