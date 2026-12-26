@@ -418,6 +418,7 @@ namespace ArtOfRallyMultiplayer
                     Progress = LocalProgress,
                     WheelSpeed = body ? Vector3.Dot(body.velocity, t.forward) / 0.32f : 0f,
                     Steer = pm.carcontroller ? Mathf.Clamp(pm.carcontroller.steerInput, -1f, 1f) : 0f,
+                    Flags = pm.carcontroller && pm.carcontroller.brakeKey ? Snapshot.FlagBrake : (byte)0,
                 };
                 var data = Packet.Build(Msg.Snap, w => { w.Write(Plan.RaceId); w.Write((byte)LocalPhase); snap.Write(w); });
                 Broadcast(data, false);
