@@ -131,7 +131,7 @@ namespace ArtOfRallyMultiplayer
             bool forced = Conditions.StageForcedRandom;
             condStage.interactable = condWeather.interactable = !forced;
             // La navegación salta lo que no se ve o no se puede usar (p. ej. «elegir coche» para los invitados).
-            string navKey = host + "|" + condGo.IsInteractable() + "|" + forced;
+            string navKey = host + "|" + condGo.interactable + "|" + forced;
             if (navKey != condNavKey)
             {
                 condNavKey = navKey;

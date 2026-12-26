@@ -163,7 +163,7 @@ namespace ArtOfRallyMultiplayer
             if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
             items.Add(resultsAgain);
             items.Add(resultsBack);
-            string key = Spectating + "|" + IsHost + "|" + resultsAgain.IsInteractable() + "|" + resultsBack.IsInteractable();
+            string key = Spectating + "|" + IsHost + "|" + resultsAgain.interactable + "|" + resultsBack.interactable;
             if (key != resultsNavKey)
             {
                 resultsNavKey = key;
@@ -184,7 +184,7 @@ namespace ArtOfRallyMultiplayer
             Selectable first = null;
             foreach (var s in items)
             {
-                if (!s || !s.gameObject.activeInHierarchy || !s.IsInteractable()) continue;
+                if (!s || !s.gameObject.activeInHierarchy || !s.interactable) continue;
                 if (s.gameObject == sel) return;
                 if (!first) first = s;
             }
