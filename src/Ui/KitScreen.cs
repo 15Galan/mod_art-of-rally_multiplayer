@@ -164,20 +164,22 @@ namespace ArtOfRallyMultiplayer.Ui
             if (Panel.FirstSelected && Panel.FirstSelected.activeInHierarchy)
             {
                 var s = Panel.FirstSelected.GetComponent<Selectable>();
-                if (s && s.IsInteractable()) return s;
+                if (s && s.interactable) return s;
             }
             foreach (var s in GetComponentsInChildren<Selectable>())
-                if (s.IsInteractable()) return s;
+                if (s.interactable) return s;
             return null;
         }
 
         // ------------------------------------------------------------ navegación
 
-        /// <summary>Encadena arriba/abajo en el orden dado, saltando los que no se pueden usar.</summary>
+        /// <summary>Encadena arriba/abajo en el orden dado, saltando los que no se pueden usar.
+        /// Cuenta si cada uno está desactivado, no si su pantalla está arriba (una pantalla tapada
+        /// no es interactiva y se quedaría sin navegación).</summary>
         internal static void LinkVertical(IList<Selectable> items, bool wrap = false)
         {
             var live = new List<Selectable>();
-            foreach (var s in items) if (s && s.gameObject.activeInHierarchy && s.IsInteractable()) live.Add(s);
+            foreach (var s in items) if (s && s.gameObject.activeInHierarchy && s.interactable) live.Add(s);
             for (int i = 0; i < live.Count; i++)
             {
                 var nav = live[i].navigation;
@@ -213,7 +215,7 @@ namespace ArtOfRallyMultiplayer.Ui
         static List<Selectable> Alive(IList<Selectable> items)
         {
             var list = new List<Selectable>();
-            foreach (var s in items) if (s && s.gameObject.activeInHierarchy && s.IsInteractable()) list.Add(s);
+            foreach (var s in items) if (s && s.gameObject.activeInHierarchy && s.interactable) list.Add(s);
             return list;
         }
     }
