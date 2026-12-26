@@ -224,7 +224,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🔴 Chocar por detrás no afecta al coche de delante: es como chocar con una pared que mantiene
     su velocidad.
 - `fix/sonido-final`
-  - 🔴 Al terminar la carrera hay un ruido que petardea, como si se solapara la música o sonara
+  - 🟢 Al terminar la carrera hay un ruido que petardea, como si se solapara la música o sonara
     el coche (como antes los neumáticos).
 - `feat/coches-remotos-animados`
   - 🔴 Los coches de los demás no giran las ruedas: son el modelo del garaje, sin sus scripts.
