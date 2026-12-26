@@ -226,7 +226,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - Plan, por pasos que se pueden probar por separado:
     - 🟡 Paso 1: repartir el golpe según la masa de los dos coches (`LocalCarHits`). Tu coche se
       devuelve la parte del golpe que le tocaría al otro (con coches iguales, la mitad).
-    - 🔴 Paso 2: enviar al otro su parte del golpe (mensaje nuevo `Hit`, protocolo 8).
+    - 🟡 Paso 2: enviar al otro su parte del golpe (mensaje nuevo `Hit`, protocolo 8).
       - Si los dos notan el mismo choque, cada uno se queda con su parte local e ignora la que
         le llega.
       - Si llega un golpe antes de notar el choque, el coche del otro se vuelve atravesable un
