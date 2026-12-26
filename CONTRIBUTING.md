@@ -230,8 +230,8 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🔴 Los coches de los demás no giran las ruedas: son el modelo del garaje, sin sus scripts.
   - 🔴 Tampoco encienden las luces de freno.
 - `fix/seleccion-gris`
-  - 🔴 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
-    hasta pasar por encima. Falta saber cómo reproducirlo.
+  - 🟡 A veces, al volver atrás hasta la selección de tramo, todo aparece en gris (desactivado)
+    hasta pasar por encima.
 
 ### Ideas
 
