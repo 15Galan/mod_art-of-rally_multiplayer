@@ -27,6 +27,7 @@ namespace ArtOfRallyMultiplayer
             public float DnfAt = -1f;    // progreso al que abandona (-1 = nunca)
             public float NextSnap;
             public Quaternion Rot;
+            public bool Braking;          // reduciendo (luces de freno)
         }
 
         readonly Dictionary<ulong, Bot> bots = new Dictionary<ulong, Bot>();
@@ -214,6 +215,7 @@ namespace ArtOfRallyMultiplayer
             Track.Sample(b.Distance + 30f, out _, out Vector3 t1);
             float angle = Vector3.Angle(Vector3.ProjectOnPlane(t0, Vector3.up), Vector3.ProjectOnPlane(t1, Vector3.up));
             float target = b.MaxSpeed * Mathf.Clamp(1f - angle / 100f, 0.35f, 1f);
+            if (dt > 0f) b.Braking = b.Speed > target + 0.5f;
             b.Speed = Mathf.MoveTowards(b.Speed, target, (b.Speed < target ? 4.5f : 9f) * dt);
             b.Distance += b.Speed * dt;
 
@@ -282,6 +284,8 @@ namespace ArtOfRallyMultiplayer
                 Progress = p.Progress,
                 WheelSpeed = speed / 0.32f,
                 Steer = 0f,
+                // Frena al reducir y con el coche parado (parrilla, meta), como un piloto de verdad.
+                Flags = b.Braking || speed < 0.1f ? Snapshot.FlagBrake : (byte)0,
             };
             OnSnapshot(p, s, now);
         }
