@@ -30,6 +30,10 @@ namespace ArtOfRallyMultiplayer
 
         // ------------------------------------------------------------ crear o entrar
 
+        Text entryIntro, entryRoomsHeader, entryCodeHeader, entryCodeHint;
+        KitSelector entryCrossplay;
+        KitCode entryCode;
+        KitButton entryFind;
         KitList entryRooms;
         readonly List<FriendEntry> entryRoomList = new List<FriendEntry>();
 
@@ -38,12 +42,18 @@ namespace ArtOfRallyMultiplayer
             if (entryScreen) return;
             var s = KitScreen.Create("Multiplayer Entry", "multijugador");
             var col = s.Column;
-            Line(col, Kit.TextKind.Info, "Carreras simultáneas con tus amigos de Steam, hasta " + MaxPlayers + " pilotos.", 1000f, 40f);
+            entryIntro = Line(col, Kit.TextKind.Info, "", 1000f, 40f);
             KitScreen.Space(col, 20f);
+            entryCrossplay = KitSelector.Create(col, "crossplay", new[] { "no", "sí" }, Crossplay ? 1 : 0, i => SetCrossplay(i == 1));
             entryInvite = KitButton.Create(col, "unirse a la invitación", () => { AcceptPendingInvite(); });
-            entryCreate = KitButton.Create(col, "crear sala", CreateLobby);
+            entryCreate = KitButton.Create(col, "crear sala", CreateRoom);
             KitScreen.Space(col, 30f);
-            Line(col, Kit.TextKind.Header, "salas de tus amigos", 700f, 40f);
+            // Con crossplay: entrar con el ID de la sala. Sin él: las salas de los amigos de Steam.
+            entryCodeHeader = Line(col, Kit.TextKind.Header, "entrar en una sala", 700f, 40f);
+            entryCode = KitCode.Create(col, "ID de la sala", 4, JoinCrossRoom);
+            entryFind = KitButton.Create(col, "buscar sala", () => JoinCrossRoom(entryCode.Value));
+            entryCodeHint = Line(col, Kit.TextKind.Info, "Izquierda y derecha cambian la cifra; aceptar pasa a la siguiente. También puedes teclearlo.", 1000f, 60f);
+            entryRoomsHeader = Line(col, Kit.TextKind.Header, "salas de tus amigos", 700f, 40f);
             entryRooms = KitList.Create(col, "Rooms", 700f, 8);
             entryRooms.SetEmptyText("Ninguno de tus amigos tiene una sala abierta ahora mismo.");
             KitScreen.Space(col, 20f);
@@ -59,8 +69,17 @@ namespace ArtOfRallyMultiplayer
             entryInvite.gameObject.SetActive(invite);
             if (invite) entryInvite.Text = "unirse a la sala de " + Trim(SteamFriends.GetFriendPersonaName(PendingInviteFrom), 24);
             bool can = SteamReady && !Busy;
+            bool on = Crossplay;
             entryInvite.SetEnabled(can);
-            entryCreate.SetEnabled(can);
+            entryCreate.SetEnabled(on ? !Busy : can);
+            entryFind.SetEnabled(!Busy);
+            entryCrossplay.ReadOnly = Busy;
+            if (entryCrossplay.Index != (on ? 1 : 0)) entryCrossplay.SetIndex(on ? 1 : 0);
+            entryIntro.text = on ? "Carreras entre Steam y Epic Games en la misma red de ZeroTier, hasta " + MaxPlayers + " pilotos."
+                                 : "Carreras simultáneas con tus amigos de Steam, hasta " + MaxPlayers + " pilotos.";
+            foreach (var c in new Component[] { entryCodeHeader, entryCode, entryFind, entryCodeHint }) c.gameObject.SetActive(on);
+            entryRoomsHeader.gameObject.SetActive(!on);
+            entryRooms.gameObject.SetActive(!on);
 
             // Salas de amigos (solo las del mod; Steam informa de la sala de cada amigo).
             entryRoomList.Clear();
@@ -85,15 +104,16 @@ namespace ArtOfRallyMultiplayer
                 row.Submitted = () => JoinLobby(lobby);
             }
 
-            entryStatus.text = !SteamReady ? "Steam no está disponible. Este mod necesita la versión de Steam del juego."
+            entryStatus.text = !SteamReady && !on ? "Steam no está disponible: activa el crossplay para jugar sin él."
                              : !string.IsNullOrEmpty(Error) ? Error
                              : Status ?? "";
 
             // Navegación: se rehace solo cuando cambia lo que se puede seleccionar.
-            var items = new List<Selectable> { entryInvite, entryCreate };
+            var items = new List<Selectable> { entryCrossplay, entryInvite, entryCreate, entryCode, entryFind };
             for (int i = 0; i < entryRoomList.Count; i++) items.Add(entryRooms.Rows[i]);
             var key = new System.Text.StringBuilder();
             foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
+            entryScreen.Panel.FirstSelected = EntryFirst;
             if (key.ToString() == entryNavKey) return;
             entryNavKey = key.ToString();
             KitScreen.LinkVertical(items);
@@ -104,13 +124,17 @@ namespace ArtOfRallyMultiplayer
         {
             BuildEntryScreen();
             if (entryScreen.IsTop) return;
-            entryScreen.Push(PendingInviteLobby != CSteamID.Nil ? entryInvite.gameObject : entryCreate.gameObject);
+            entryScreen.Push(EntryFirst);
         }
+
+        GameObject EntryFirst => PendingInviteLobby != CSteamID.Nil ? entryInvite.gameObject
+                               : Crossplay ? entryCode.gameObject : entryCreate.gameObject;
 
         // ------------------------------------------------------------ sala
 
         KitScreen roomScreen;
         Text roomPlayersHeader, roomFriendsHeader, roomStatus;
+        Text roomCrossNote;
         Text liveHeader, liveSub, liveNote;
         readonly List<KitRow> liveRows = new List<KitRow>();
         KitList roomPlayers, roomFriends;
@@ -151,6 +175,9 @@ namespace ArtOfRallyMultiplayer
             roomFriendsHeader = Line(right, Kit.TextKind.Header, "amigos conectados", 640f, 40f);
             roomFriends = KitList.Create(right, "Friends", 640f, 16);
             roomFriends.SetEmptyText("No hay amigos conectados en Steam.");
+            // En las de crossplay, el ID de la sala en lugar de los amigos.
+            roomCrossNote = Line(right, Kit.TextKind.Info, "", 640f, 160f);
+            roomCrossNote.alignment = TextAnchor.UpperLeft;
 
             // En su lugar, mientras haya una carrera en marcha en la que no estás: su clasificación.
             liveHeader = Line(right, Kit.TextKind.Header, "carrera en marcha", 640f, 40f);
@@ -173,7 +200,7 @@ namespace ArtOfRallyMultiplayer
         {
             BuildRoomScreen();
             if (roomScreen.IsTop) return;
-            roomScreen.Push(IsHost ? roomStart.gameObject : roomInviteSteam.gameObject);
+            roomScreen.Push(IsHost ? roomStart.gameObject : crossIn ? roomLeave.gameObject : roomInviteSteam.gameObject);
         }
 
         void TickRoomScreen(float now)
@@ -239,11 +266,15 @@ namespace ArtOfRallyMultiplayer
                 roomFriendIds.Add(id);
             }
 
+            roomFriendsHeader.text = crossIn ? "ID de la sala   " + CrossCode : "amigos conectados";
+            if (crossIn)
+                roomCrossNote.text = "Pásaselo a los demás. En «multijugador», con el crossplay activado, entran con este ID."
+                    + " Todos tenéis que estar en la misma red de ZeroTier." + (ZeroTierWarning != null ? "\n\n" + ZeroTierWarning : "");
             RefreshLiveRace();
 
             // Estado y acciones
             roomStatus.text = !string.IsNullOrEmpty(Error) ? Error
-                : host ? (members.Count < 2 ? "Invita al menos a un piloto para empezar." : "Cuando estéis todos, empieza la carrera: tú eliges el tramo.")
+                : host ? (members.Count < 2 ? (crossIn ? "Pasa el ID de la sala a los demás para empezar." : "Invita al menos a un piloto para empezar.") : "Cuando estéis todos, empieza la carrera: tú eliges el tramo.")
                 : GuestHostChoosing ? "El anfitrión está eligiendo el tramo…"
                 : LiveRace != null ? "Hay una carrera en marcha: mira cómo va a la derecha."
                 : Plan != null ? ((Plan.Secret & RacePlan.SecretStage) != 0 ? "Tramo sorpresa: se desvela al cargar. ¡Elige coche!" : "Tramo elegido: " + Plan.StageName + ". ¡Elige coche!")
@@ -251,6 +282,7 @@ namespace ArtOfRallyMultiplayer
             roomStart.gameObject.SetActive(host);
             roomStart.SetEnabled(members.Count >= 2);
             roomConditions.gameObject.SetActive(!host && GuestHostChoosing);
+            roomInviteSteam.gameObject.SetActive(!crossIn);
             bool bots = BotsAllowed;
             roomAddBot.gameObject.SetActive(bots);
             roomClearBots.gameObject.SetActive(bots);

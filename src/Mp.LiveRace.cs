@@ -81,7 +81,8 @@ namespace ArtOfRallyMultiplayer
         {
             bool live = LiveRace != null;
             roomFriendsHeader.gameObject.SetActive(!live);
-            roomFriends.gameObject.SetActive(!live);
+            roomFriends.gameObject.SetActive(!live && !crossIn);
+            roomCrossNote.gameObject.SetActive(!live && crossIn);
             liveHeader.gameObject.SetActive(live);
             liveSub.gameObject.SetActive(live);
             liveNote.gameObject.SetActive(live);
