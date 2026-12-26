@@ -224,7 +224,7 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🔴 Chocar por detrás no afecta al coche de delante: es como chocar con una pared que mantiene
     su velocidad.
   - Plan, por pasos que se pueden probar por separado:
-    - 🔴 Paso 1: repartir el golpe según la masa de los dos coches (`LocalCarHits`). Tu coche se
+    - 🟡 Paso 1: repartir el golpe según la masa de los dos coches (`LocalCarHits`). Tu coche se
       devuelve la parte del golpe que le tocaría al otro (con coches iguales, la mitad).
     - 🔴 Paso 2: enviar al otro su parte del golpe (mensaje nuevo `Hit`, protocolo 8).
       - Si los dos notan el mismo choque, cada uno se queda con su parte local e ignora la que
