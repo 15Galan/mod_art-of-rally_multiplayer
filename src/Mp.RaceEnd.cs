@@ -65,10 +65,13 @@ namespace ArtOfRallyMultiplayer
         CarController parkedCar;
         Drivetrain parkedDrivetrain;
         Wheel[] parkedWheels;
+        SoundController parkedSound;
 
         /// <summary>
         /// Tras la meta (sin la repetición del juego) tu coche queda congelado, pero el motor seguiría
         /// empujando las ruedas, que patinarían contra el suelo: punto muerto, frenos y ruedas quietas.
+        /// Sus sonidos se quedan en pausa (lo hace el juego en ese estado), pero el controlador de sonido
+        /// del coche los volvería a lanzar en cada paso de física: se apaga mientras está aparcado.
         /// </summary>
         void TickParked()
         {
@@ -81,8 +84,10 @@ namespace ArtOfRallyMultiplayer
                 parkedCar = car.GetComponent<CarController>();
                 parkedDrivetrain = car.GetComponent<Drivetrain>();
                 parkedWheels = car.GetComponentsInChildren<Wheel>();
+                parkedSound = car.GetComponentInChildren<SoundController>();
                 Plugin.Log.LogInfo("Car parked after the finish.");
             }
+            if (parkedSound && parkedSound.enabled) parkedSound.enabled = false;
             if (parkedCar)
             {
                 parkedCar.throttleInput = 0f;
