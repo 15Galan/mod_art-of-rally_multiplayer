@@ -11,6 +11,9 @@ Windows, en Linux nativo y con Proton.
 - **Salas solo para amigos**:
   - crea una sala e invita desde la lista de amigos conectados o desde Steam;
   - o entra en la sala de un amigo.
+- **Crossplay entre Steam y Epic Games** (en pruebas, desactivado por defecto):
+  - se activa en «multijugador» y se entra con el ID de la sala;
+  - todos tienen que estar en la misma red de [ZeroTier](https://www.zerotier.com/).
 - **Condiciones**:
   - el anfitrión elige país, tramo, sentido, clima, categoría y colisiones;
   - cualquiera de ellas puede ser «aleatorio»;
@@ -46,8 +49,8 @@ Todo se maneja con el teclado o el mando, con pantallas hechas a partir de las d
 El instalador pone BepInEx si falta. Las instrucciones completas, también para desinstalar,
 están en el `README.txt` del `.zip` ([`package/README.txt`](package/README.txt)).
 
-**Todos los pilotos necesitáis la misma versión del mod** y la versión de Steam del juego. Para
-correr en un país de un DLC, todos tenéis que tenerlo.
+**Todos los pilotos necesitáis la misma versión del mod**. Sin crossplay, también la versión de
+Steam del juego. Para correr en un país de un DLC, todos tenéis que tenerlo.
 
 A partir de la v1.2.0 no hace falta volver a instalarlo: al abrir el juego, el mod busca una
 versión nueva y, si la hay, ofrece instalarla. Se puede desactivar con `CheckForUpdates = false`

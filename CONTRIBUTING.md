@@ -91,6 +91,11 @@ debe dar avisos. Con el juego abierto, hay que reiniciarlo para cargar la DLL nu
     `%USERPROFILE%\AppData\LocalLow\Funselektor Labs\art of rally\Player.log`.
 - **Actualización automática**: compila con `-p:Version=1.0.9` (o cualquier versión anterior
   a la última publicada) para que el mod la ofrezca al arrancar.
+- **Crossplay**: hacen falta dos equipos en la misma red, de ZeroTier o local.
+  - El anfitrión escucha en el puerto UDP 47810 (o los tres siguientes, si está ocupado).
+  - El registro dice qué adaptadores de red se han encontrado y si uno es de ZeroTier.
+  - Los mensajes de la propia conexión (`src/CrossRoom.cs`) también cuentan para
+    `Plugin.ProtocolVersion`.
 - Todo se tiene que poder manejar con teclado y mando: el mod no usa el ratón.
 
 Para generar el `.zip` de los jugadores: `./build-package.sh` (Linux con Nix). Descarga
@@ -111,6 +116,7 @@ nix shell nixpkgs#ilspycmd -c ilspycmd -p -o decompiled \
 | Archivo                                                                                         | Pieza del mod                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/Mp.Net.cs`                                                                                 | Sala de Steam solo para amigos (máx. 6), salas de los amigos, invitaciones, expulsar, P2P                                                         |
+| `src/Mp.Cross.cs`, `src/CrossRoom.cs`                                                           | Crossplay: salas por ID en una red de ZeroTier, sin Steam (UDP con su propio hilo); el resto del mod es común                                     |
 | `src/Mp.Menu.cs`                                                                                | Botón «multijugador» (clon del de contrarreloj) en el menú principal                                                                              |
 | `src/Ui/`                                                                                       | Kit de interfaz: piezas clonadas del menú del juego (botón, selector, filas, listas, pantallas)                                                   |
 | `src/Mp.Lobby.cs`                                                                               | Pantallas de entrada (crear sala o entrar en la de un amigo) y de sala                                                                            |
@@ -209,6 +215,11 @@ de la contrarreloj, rellenados por el mod, sin tocar la configuración guardada 
   - 🟢 La descarga se comprueba con su firma SHA-256 y la DLL se cambia al momento en Linux, o al
     cerrar el juego en Windows y Proton.
   - 🟡 Falta probar en Windows y Proton el cambio de la DLL al cerrar el juego.
+- `feat/crossplay`
+  - 🟡 Opción «crossplay» en «multijugador», desactivada por defecto: sin ella, todo sigue con Steam.
+  - 🟡 Salas por ID de 4 cifras en la red de ZeroTier, sin escribir direcciones IP.
+  - 🟡 Si el anfitrión se va, la sala se cierra; en plena carrera, cada uno termina la suya.
+  - 🔴 Comprobar que el mod carga en la versión de Epic (BepInEx y la DLL de Steamworks).
 
 ### Errores conocidos
 

@@ -41,6 +41,22 @@ LA SALA
     multijugador > "salas de tus amigos".
   - Con 2 o más pilotos, el anfitrión pulsa "empezar carrera".
 
+CROSSPLAY (STEAM Y EPIC GAMES, EN PRUEBAS)
+  Viene desactivado: sin tocarlo, todo funciona como siempre con Steam.
+  Una vez:
+  - Instalad todos ZeroTier (zerotier.com). Uno crea una red gratuita, los
+    demás se unen con el identificador de la red y él los autoriza.
+  Para jugar:
+  - En multijugador, poned "crossplay" en "sí".
+  - Anfitrión: "crear sala" y pasa a los demás el ID de 4 cifras que sale
+    a la derecha.
+  - Invitados: escribid el ID y "buscar sala".
+  - La primera vez, Windows puede preguntarle al anfitrión si permite el
+    acceso a la red: hay que permitirlo TAMBIÉN en redes públicas.
+  - Si el anfitrión se va, la sala se cierra.
+  - Tu nombre es el de Steam; se puede cambiar con  PlayerName  en
+    es.srgalan.artofrally.multiplayer.cfg
+
 LAS CONDICIONES
   - El anfitrión elige país, tramo, sentido, clima, categoría y si hay
     colisiones entre coches. Cualquiera de ellas puede ser "aleatorio".
@@ -90,6 +106,9 @@ PROBLEMAS
   - "No tienes el tramo": algún piloto no tiene el DLC de ese país.
   - "otra versión" o "La sala usa otra versión del mod": instalad todos
     el mismo ZIP.
+  - Crossplay, no se encuentra la sala: comprobad el ID y que en ZeroTier
+    estéis todos autorizados en la misma red. En el equipo del anfitrión,
+    mirad que el cortafuegos permita art of rally en redes públicas.
   - Para cualquier fallo, envía el archivo
         <carpeta del juego>/BepInEx/LogOutput.log
 
