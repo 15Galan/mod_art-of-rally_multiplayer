@@ -76,6 +76,9 @@ nix develop path:. -c dotnet build -c Release -p:Install=true
 dotnet build -c Release -p:Install=true -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\artofrally"
 ```
 
+`path:.` hace falta porque Nix no abre repositorios con objetos SHA-256 como este: sin él,
+`nix develop` falla con «unknown object format 'sha256'».
+
 `-p:Install=true` copia la DLL a `BepInEx/plugins/Multiplayer` del juego. La compilación no
 debe dar avisos. Con el juego abierto, hay que reiniciarlo para cargar la DLL nueva.
 
