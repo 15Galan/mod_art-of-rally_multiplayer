@@ -248,3 +248,13 @@ Mejoras:
   (los tuyos o los de las clasificaciones) en lugar de ir por la línea central como en un
   Scalextric.
   - Así conducen como una persona: frenan, derrapan y van a ritmo de récord.
+- **Crossplay entre Steam y Epic Games con ZeroTier**: una red privada virtual entre los pilotos,
+  por la que el mod se conecta sin Steam y sin abrir puertos.
+  - Se entra con el ID de la sala: el anfitrión la crea, el mod le da un ID y los demás la buscan
+    por él dentro de la red de ZeroTier. Nadie escribe direcciones IP.
+  - ZeroTier solo pone la red: el mod necesita su propia conexión (UDP) y sus propias salas.
+  - Va separado de lo que hay ahora: en «multijugador», una opción «crossplay» lo activa o lo
+    desactiva. Desactivado (por defecto), todo sigue igual: salas de Steam, sin ZeroTier.
+  - Cada piloto instala ZeroTier y se une a la red del anfitrión, que lo autoriza.
+  - Antes de empezar: comprobar que la versión de Epic admite BepInEx, que coincide con la de Steam
+    y si incluye la DLL de Steamworks que enlaza el mod.
