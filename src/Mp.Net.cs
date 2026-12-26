@@ -531,6 +531,9 @@ namespace ArtOfRallyMultiplayer
                         OnSnapshot(from, s, now);
                         break;
                     }
+                case Msg.Hit:
+                    OnHit(from, r);
+                    break;
                 case Msg.Finish:
                     {
                         int race = r.ReadInt32();

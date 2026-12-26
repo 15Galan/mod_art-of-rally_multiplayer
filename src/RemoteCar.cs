@@ -3,8 +3,11 @@ using UnityEngine;
 
 namespace ArtOfRallyMultiplayer
 {
-    /// <summary>Marca los objetos de coches remotos.</summary>
-    internal sealed class RemoteCarTag : MonoBehaviour { }
+    /// <summary>Marca los objetos de coches remotos y dice de quién son.</summary>
+    internal sealed class RemoteCarTag : MonoBehaviour
+    {
+        public ulong Owner;
+    }
 
     /// <summary>
     /// Coche de otro piloto: el prefab real del juego sin scripts ni audio, con un

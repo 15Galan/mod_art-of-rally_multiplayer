@@ -28,6 +28,7 @@ namespace ArtOfRallyMultiplayer
             public float NextSnap;
             public Quaternion Rot;
             public bool Braking;          // reduciendo (luces de freno)
+            public float PushOffset, PushVel; // desplazamiento lateral por un golpe (m, m/s)
         }
 
         readonly Dictionary<ulong, Bot> bots = new Dictionary<ulong, Bot>();
@@ -217,6 +218,10 @@ namespace ArtOfRallyMultiplayer
             float target = b.MaxSpeed * Mathf.Clamp(1f - angle / 100f, 0.35f, 1f);
             if (dt > 0f) b.Braking = b.Speed > target + 0.5f;
             b.Speed = Mathf.MoveTowards(b.Speed, target, (b.Speed < target ? 4.5f : 9f) * dt);
+            // Tras un golpe lateral: se desliza, se frena y vuelve poco a poco a su carril.
+            b.PushOffset = Mathf.Clamp(b.PushOffset + b.PushVel * dt, -6f, 6f);
+            b.PushVel = Mathf.MoveTowards(b.PushVel, 0f, 8f * dt);
+            if (Mathf.Abs(b.PushVel) < 0.1f) b.PushOffset = Mathf.MoveTowards(b.PushOffset, 0f, 0.8f * dt);
             b.Distance += b.Speed * dt;
 
             float progress = Mathf.Clamp01((b.Distance - Track.StartDistance) / Mathf.Max(1f, Track.EndDistance - Track.StartDistance));
@@ -262,6 +267,7 @@ namespace ArtOfRallyMultiplayer
                 Vector3 right = Vector3.Cross(Vector3.up, tan).normalized;
                 float run = b.Distance - b.GridDistance;
                 float lateral = Mathf.Lerp(b.Lateral, b.Lane, Mathf.Clamp01(run / 80f));
+                lateral += b.PushOffset;
                 pos = mid + right * lateral;
                 float g = GroundY(pos, pos.y);
                 Vector3 normal = Vector3.up;
@@ -272,7 +278,7 @@ namespace ArtOfRallyMultiplayer
                 Vector3 fwd = Vector3.ProjectOnPlane(tan, normal);
                 rot = fwd.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(fwd, normal) : b.Rot;
                 b.Rot = rot;
-                vel = fwd.normalized * speed;
+                vel = fwd.normalized * speed + right * b.PushVel;
             }
 
             var s = new Snapshot

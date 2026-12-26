@@ -39,6 +39,7 @@ namespace ArtOfRallyMultiplayer
         RaceOver = 15,  // carrera cerrada
         Again = 16,     // otra carrera: todos al menú y a las condiciones
         RaceInfo = 17,  // carrera en marcha, para quien espera en la sala
+        Hit = 18,       // golpe de un choque: la parte que le toca al otro coche
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
@@ -123,7 +124,7 @@ namespace ArtOfRallyMultiplayer
             return s;
         }
 
-        static bool Valid(Vector3 v) => !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+        internal static bool Valid(Vector3 v) => !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
                                         && Mathf.Abs(v.x) < 1e6f && Mathf.Abs(v.y) < 1e6f && Mathf.Abs(v.z) < 1e6f;
     }
 

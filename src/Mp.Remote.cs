@@ -47,6 +47,7 @@ namespace ArtOfRallyMultiplayer
                     try
                     {
                         p.Car = RemoteCar.Create(p.CarPrefab, livery, last.Position, last.Rotation, collisions);
+                        if (p.Car != null) p.Car.Root.GetComponent<RemoteCarTag>().Owner = p.Id.m_SteamID;
                         Plugin.Log.LogInfo("Remote car created: " + p.CarPrefab);
                     }
                     catch (System.Exception e)
