@@ -1,0 +1,28 @@
+name: Propuesta
+description: Una funcionalidad nueva o un cambio en el mod. Se trabaja en ella cuando la aprobamos.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Las propuestas se debaten en los comentarios y no se empiezan hasta que las aprobemos los
+        dos, con un comentario de cada uno.
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué se propone
+      description: Qué se vería en el juego y cómo se comportaría.
+    validations:
+      required: true
+  - type: textarea
+    id: por-que
+    attributes:
+      label: Por qué
+      description: Qué problema resuelve o qué aporta.
+    validations:
+      required: true
+  - type: textarea
+    id: dudas
+    attributes:
+      label: Dudas y alternativas
+      description: Lo que haya que decidir, lo que se ha descartado o lo que haya que investigar antes.

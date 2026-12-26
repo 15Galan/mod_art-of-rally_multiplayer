@@ -1,0 +1,46 @@
+name: Error
+description: Algo del mod no funciona como debería. Se arregla cuando lo aprobamos.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué pasa
+      description: Qué ocurre y qué esperabas que ocurriera.
+    validations:
+      required: true
+  - type: textarea
+    id: como-reproducirlo
+    attributes:
+      label: Cómo reproducirlo
+      description: Los pasos, y si pasa siempre o solo a veces.
+      placeholder: |
+        1. Crear una sala con un piloto de prueba.
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión del mod
+      description: La que aparece en el registro («Multiplayer X.Y.Z loaded»).
+      placeholder: "1.3.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options:
+        - Windows
+        - Linux nativo
+        - Linux con Proton
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro
+      description: >-
+        El archivo `BepInEx/LogOutput.log` de la carpeta del juego (puedes arrastrarlo aquí). Si
+        el fallo es de red, el de todos los pilotos. Capturas o vídeos también ayudan.
