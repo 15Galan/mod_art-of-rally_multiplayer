@@ -24,6 +24,14 @@ namespace ArtOfRallyMultiplayer
         float wheelAngle;
         bool collisionsWanted;
         Transform headlightAt;
+        // Luces de freno: copias propias del material de los pilotos (el del prefab lo comparten
+        // todos los coches de ese modelo, también el tuyo) y las dos luces que alumbran detrás.
+        readonly List<Material> brakeMaterials = new List<Material>();
+        Color brakeBase;
+        Transform brakeLeftAt, brakeRightAt;
+        Light[] brakeLights = new Light[0];
+        bool braking, brakeNight;
+        int brakeShown = -1;
         float ghostUntil;
         Vector3 targetPos;
         Quaternion targetRot = Quaternion.identity;
@@ -33,6 +41,7 @@ namespace ArtOfRallyMultiplayer
 
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
         static readonly int Dirtyness = Shader.PropertyToID("_Dirtyness");
+        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         public static RemoteCar Create(string prefabName, Livery livery, Vector3 pos, Quaternion rot, bool collisions)
         {
@@ -66,6 +75,7 @@ namespace ArtOfRallyMultiplayer
             rc.body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             rc.SetCollisions(collisions);
             rc.AddHeadlight();
+            rc.AddBrakeLights();
             rc.targetPos = pos;
             rc.targetRot = rot;
             return rc;
@@ -106,10 +116,65 @@ namespace ArtOfRallyMultiplayer
             catch (System.Exception e) { Plugin.Log.LogWarning("Remote car headlights: " + e.Message); }
         }
 
+        /// <summary>
+        /// Cada coche remoto usa su propia copia del material de los pilotos traseros, para encenderlos
+        /// sin que se enciendan los de los demás coches del mismo modelo.
+        /// </summary>
+        void CopyBrakeMaterials()
+        {
+            foreach (var r in Root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i] || !mats[i].name.Contains("BrakeLightEmissive") || !mats[i].HasProperty(EmissionColor)) continue;
+                    if (brakeMaterials.Count == 0) brakeBase = mats[i].GetColor(EmissionColor);
+                    mats[i] = new Material(mats[i]);
+                    brakeMaterials.Add(mats[i]);
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        /// <summary>Las dos luces de freno del juego (BrakeEffects.InitBrakeLights), apagadas al principio.</summary>
+        void AddBrakeLights()
+        {
+            try
+            {
+                var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
+                brakeNight = stage != null && stage.Weather == ConditionTypes.Weather.Night;
+                if (brakeLeftAt && brakeRightAt)
+                    brakeLights = new[]
+                    {
+                        CarEffectPrefabSpawner.InstantiateLight("BrakeLight", brakeLeftAt),
+                        CarEffectPrefabSpawner.InstantiateLight("BrakeLight", brakeRightAt),
+                    };
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Remote car brake lights: " + e.Message); }
+            ShowBrake();
+        }
+
+        /// <summary>Enciende o apaga las luces de freno con las mismas intensidades que el juego.</summary>
+        void ShowBrake()
+        {
+            int state = braking ? 1 : 0;
+            if (state == brakeShown) return;
+            brakeShown = state;
+            float red = braking ? (brakeNight ? 8.5f : 1.5f) : 0.9f;
+            var c = new Color(red, brakeBase.g, brakeBase.b, brakeBase.a);
+            foreach (var m in brakeMaterials) if (m) m.SetColor(EmissionColor, c);
+            foreach (var l in brakeLights) if (l) l.intensity = braking ? 1f : 0.3f;
+        }
+
         void Strip()
         {
             // Dónde van los faros (lo usa un script del coche que se quita a continuación).
             headlightAt = Root.GetComponentInChildren<HeadlightManager>(true)?.HeadlightPosition;
+            var brakeFx = Root.GetComponentInChildren<BrakeEffects>(true);
+            if (brakeFx) { brakeLeftAt = brakeFx.LeftBrakeLightTransform; brakeRightAt = brakeFx.RightBrakeLightTransform; }
+            CopyBrakeMaterials();
 
             // Datos de las ruedas para animarlas. El modelo de cada rueda está en «model»:
             // «modelTransform» lo rellena la rueda al arrancar, y aquí no se llega a ejecutar.
@@ -259,6 +324,7 @@ namespace ArtOfRallyMultiplayer
                 }
                 steer = Mathf.Lerp(a.Steer, b.Steer, t);
                 wheelSpeed = Mathf.Lerp(a.WheelSpeed, b.WheelSpeed, t);
+                braking = t < 0.5f ? a.Brake : b.Brake;
             }
             else
             {
@@ -272,6 +338,7 @@ namespace ArtOfRallyMultiplayer
                 }
                 steer = last.Steer;
                 wheelSpeed = renderTime - last.Time > 1f ? 0f : last.WheelSpeed;
+                braking = last.Brake;
             }
 
             if (!hasTarget || (pos - targetPos).sqrMagnitude > TeleportDistance * TeleportDistance)
@@ -290,6 +357,8 @@ namespace ArtOfRallyMultiplayer
                 && (localCar.position - pos).sqrMagnitude < 1.2f * 1.2f)
                 Ghost(1f);
             RefreshColliders();
+
+            ShowBrake();
 
             // Ruedas
             wheelAngle += wheelSpeed * Time.deltaTime;
@@ -325,6 +394,8 @@ namespace ArtOfRallyMultiplayer
 
         public void Destroy()
         {
+            foreach (var m in brakeMaterials) if (m) Object.Destroy(m);
+            brakeMaterials.Clear();
             if (Root) Object.Destroy(Root);
             Root = null;
         }
