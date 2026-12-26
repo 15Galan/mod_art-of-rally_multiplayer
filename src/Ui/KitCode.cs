@@ -6,132 +6,165 @@ using UnityEngine.UI;
 namespace ArtOfRallyMultiplayer.Ui
 {
     /// <summary>
-    /// Número de varias cifras («etiqueta  ‹ 4 8 2 7 ›»), hecho con un selector del juego.
-    /// Izquierda y derecha cambian la cifra marcada y «aceptar» pasa a la siguiente (con la última
-    /// se da por escrito). Con el teclado también se puede teclear directamente.
+    /// Número corto en cifras grandes, como un PIN. Con el teclado se teclea y se envía solo al
+    /// completarlo; con el mando, arriba y abajo cambian la cifra, izquierda y derecha pasan de una
+    /// a otra y «aceptar» lo envía. Usa las cuatro direcciones: tiene que ir solo en su pantalla.
     /// </summary>
-    internal sealed class KitCode : Selectable, IControllerEventHandler, ISubmitHandler
+    internal sealed class KitCode : Selectable, ISubmitHandler
     {
-        Text label, value;
-        Image left, right;
+        const int Empty = -1;
+        const float DigitWidth = 90f, DigitHeight = 90f;
+
+        Text[] texts;
         int[] digits;
+        RectTransform up, down;
         int cursor;
-        bool selected;
+        bool sent;      // ya se ha enviado: al teclear se empieza uno nuevo
 
-        /// <summary>Se llama con el número al aceptar la última cifra.</summary>
+        /// <summary>Se llama con el número completo.</summary>
         internal Action<int> Submitted;
+        /// <summary>Mientras es true no se puede cambiar (p. ej. durante la búsqueda).</summary>
+        internal bool Locked;
 
-        internal int Value
+        internal static KitCode Create(Transform parent, int length, Action<int> submitted)
         {
-            get { int v = 0; foreach (int d in digits) v = v * 10 + d; return v; }
-        }
-
-        internal static KitCode Create(Transform parent, string labelText, int length, Action<int> submitted)
-        {
-            var go = Kit.Clone(Kit.SelectorTemplate, parent, "Code " + labelText);
-            var c = go.AddComponent<KitCode>();
-            c.digits = new int[length];
-            c.Submitted = submitted;
-            c.Bind();
-            c.label.text = labelText;
+            var rt = KitScreen.Section(parent, "Code", length * DigitWidth, DigitHeight, true);
+            var c = rt.gameObject.AddComponent<KitCode>();
             c.transition = Transition.None;
             c.navigation = new Navigation { mode = Navigation.Mode.None };
-            c.Refresh();
+            c.Submitted = submitted;
+            c.digits = new int[length];
+            c.texts = new Text[length];
+            for (int i = 0; i < length; i++)
+            {
+                var t = Kit.Text(rt, Kit.TextKind.Title, "", "Digit " + i);
+                t.rectTransform.sizeDelta = new Vector2(DigitWidth, DigitHeight);
+                t.alignment = TextAnchor.MiddleCenter;
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                t.verticalOverflow = VerticalWrapMode.Overflow;
+                c.texts[i] = t;
+            }
+            c.up = Arrow("Up", -90f);
+            c.down = Arrow("Down", 90f);
+            c.Clear();
             return c;
+
+            // Las flechas de los selectores del juego, giradas.
+            RectTransform Arrow(string name, float angle)
+            {
+                var go = Kit.Clone(Kit.SelectorTemplate.transform.Find("LArrow").gameObject, rt, name);
+                go.GetComponent<Image>().enabled = true;
+                var a = (RectTransform)go.transform;
+                a.localRotation = Quaternion.Euler(0f, 0f, angle);
+                return a;
+            }
         }
 
-        void Bind()
+        internal void Clear()
         {
-            label = transform.Find("LabelText").GetComponent<Text>();
-            value = transform.Find("InteractiveText").GetComponent<Text>();
-            left = transform.Find("LArrow").GetComponent<Image>();
-            right = transform.Find("RArrow").GetComponent<Image>();
-            var info = transform.Find("InfoText");
-            if (info) info.gameObject.SetActive(false);
-            value.supportRichText = true; // la cifra marcada va en otro color
+            for (int i = 0; i < digits.Length; i++) digits[i] = Empty;
+            cursor = 0;
+            sent = false;
+            Refresh();
+        }
+
+        int FirstEmpty => Array.IndexOf(digits, Empty);
+
+        void Send()
+        {
+            int v = 0;
+            foreach (int d in digits) v = v * 10 + d;
+            sent = true;
+            cursor = 0;
+            Refresh();
+            Submitted?.Invoke(v);
         }
 
         void Refresh()
         {
-            if (!value) return;
-            Color c = !interactable ? Kit.Disabled : selected ? Kit.Selected : Kit.Deselected;
-            label.color = left.color = right.color = c;
-            left.enabled = right.enabled = interactable && selected;
-            bool mark = interactable && selected;
-            value.color = mark ? Kit.Deselected : c;
-            string on = "<color=#" + ColorUtility.ToHtmlStringRGBA(Kit.Selected) + ">";
-            var parts = new string[digits.Length];
-            for (int i = 0; i < digits.Length; i++)
-                parts[i] = mark && i == cursor ? on + digits[i] + "</color>" : digits[i].ToString();
-            value.text = string.Join("  ", parts);
+            Color normal = Locked ? Kit.Disabled : Kit.Deselected;
+            for (int i = 0; i < texts.Length; i++)
+            {
+                texts[i].text = digits[i] == Empty ? "–" : digits[i].ToString();
+                texts[i].color = !Locked && i == cursor ? Kit.Selected : normal;
+            }
+            Place(up, 1f);
+            Place(down, 0f);
+        }
+
+        void Place(RectTransform arrow, float side)
+        {
+            arrow.gameObject.SetActive(!Locked);
+            arrow.GetComponent<Image>().color = Kit.Selected;
+            if (arrow.parent == texts[cursor].transform) return;
+            arrow.SetParent(texts[cursor].transform, false);
+            arrow.anchorMin = arrow.anchorMax = new Vector2(0.5f, side);
+            arrow.pivot = new Vector2(0.5f, 0.5f);
+            arrow.anchoredPosition = Vector2.zero;
+        }
+
+        // También repinta si el juego cambia el tema o los colores de sus textos.
+        void LateUpdate() => Refresh();
+
+        public override void OnMove(AxisEventData e)
+        {
+            if (Locked) return;
+            switch (e.moveDir)
+            {
+                case MoveDirection.Up: Step(1); break;
+                case MoveDirection.Down: Step(-1); break;
+                case MoveDirection.Left: MoveTo(cursor - 1); break;
+                case MoveDirection.Right: MoveTo(cursor + 1); break;
+            }
         }
 
         void Step(int delta)
         {
-            if (!IsInteractable()) return;
-            digits[cursor] = (digits[cursor] + delta + 10) % 10; // del 9 al 0 y al revés
+            int d = digits[cursor];
+            // De la casilla vacía se pasa al 1 o al 9; después, del 9 al 0 y al revés.
+            digits[cursor] = d == Empty ? (delta > 0 ? 1 : 9) : (d + delta + 10) % 10;
+            sent = false;
             AudioController.Play("click_next_prev");
-            Refresh();
+        }
+
+        void MoveTo(int index)
+        {
+            if (index < 0 || index >= digits.Length) return;
+            cursor = index;
+            sent = false; // se va a corregir, no a empezar de nuevo
+            AudioController.Play("click_natural");
         }
 
         public void OnSubmit(BaseEventData eventData)
         {
-            if (!IsInteractable()) return;
+            if (Locked) return;
             AudioController.Play("click_next_prev");
-            bool last = cursor == digits.Length - 1;
-            cursor = last ? 0 : cursor + 1;
-            Refresh();
-            if (last) Submitted?.Invoke(Value);
+            int empty = FirstEmpty;
+            if (empty >= 0) cursor = empty; // aún falta alguna cifra
+            else Send();
         }
 
         void Update()
         {
-            if (!selected || !IsInteractable() || !Input.anyKeyDown) return;
+            if (Locked || !Input.anyKeyDown) return;
             foreach (char c in Input.inputString)
             {
-                if (c < '0' || c > '9') continue;
-                digits[cursor] = c - '0';
-                cursor = (cursor + 1) % digits.Length;
-                Refresh();
+                if (c == '\b')
+                {
+                    sent = false;
+                    if (digits[cursor] == Empty && cursor > 0) cursor--;
+                    digits[cursor] = Empty;
+                }
+                else if (c >= '0' && c <= '9')
+                {
+                    if (sent) Clear();
+                    digits[cursor] = c - '0';
+                    AudioController.Play("click_next_prev");
+                    if (cursor < digits.Length - 1) cursor++;
+                    else if (FirstEmpty < 0) { Send(); return; }
+                    else cursor = FirstEmpty;
+                }
             }
         }
-
-        protected override void OnEnable()
-        {
-            base.OnEnable();
-            StyleManager.onDarkModeChanged += OnDarkMode;
-            Refresh();
-        }
-
-        protected override void OnDisable()
-        {
-            base.OnDisable();
-            StyleManager.onDarkModeChanged -= OnDarkMode;
-        }
-
-        void OnDarkMode(bool _) => Refresh();
-
-        public override void OnSelect(BaseEventData eventData)
-        {
-            base.OnSelect(eventData);
-            selected = true;
-            cursor = 0;
-            AudioController.Play("click_natural");
-            Refresh();
-        }
-
-        public override void OnDeselect(BaseEventData eventData)
-        {
-            base.OnDeselect(eventData);
-            selected = false;
-            Refresh();
-        }
-
-        // Eventos del juego (PanelManager los envía al objeto seleccionado).
-        public void LeftSelectedEvent() => Step(-1);
-        public void RightSelectedEvent() => Step(1);
-        public void ShuffleButtonEvent() { }
-        public void ProfileButtonEvent() { }
-        public void ModInfoButtonEvent() { }
     }
 }

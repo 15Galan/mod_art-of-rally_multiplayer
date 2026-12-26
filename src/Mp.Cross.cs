@@ -53,6 +53,15 @@ namespace ArtOfRallyMultiplayer
             cross = CrossRoom.Join(code, CrossName(), Plugin.ProtocolVersion);
         }
 
+        /// <summary>Deja de crear o buscar una sala; dentro de ella no hace nada.</summary>
+        void CancelCross()
+        {
+            if (cross == null || crossIn) return;
+            DropCross();
+            Busy = false;
+            Status = null;
+        }
+
         /// <summary>Tu nombre en estas salas: el de la configuración o, si no, el de Steam.</summary>
         string CrossName()
         {

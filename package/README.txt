@@ -50,7 +50,8 @@ CROSSPLAY (STEAM Y EPIC GAMES, EN PRUEBAS)
   - En multijugador, poned "crossplay" en "sí".
   - Anfitrión: "crear sala" y pasa a los demás el ID de 4 cifras que sale
     a la derecha.
-  - Invitados: escribid el ID y "buscar sala".
+  - Invitados: "entrar en una sala" y teclead el ID (con el mando, con la
+    cruceta y aceptar).
   - La primera vez, Windows puede preguntarle al anfitrión si permite el
     acceso a la red: hay que permitirlo TAMBIÉN en redes públicas.
   - Si el anfitrión se va, la sala se cierra.

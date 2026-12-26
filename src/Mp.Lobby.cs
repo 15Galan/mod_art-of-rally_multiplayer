@@ -30,9 +30,8 @@ namespace ArtOfRallyMultiplayer
 
         // ------------------------------------------------------------ crear o entrar
 
-        Text entryIntro, entryRoomsHeader, entryCodeHeader, entryCodeHint;
+        Text entryIntro, entryRoomsHeader;
         KitSelector entryCrossplay;
-        KitCode entryCode;
         KitButton entryFind;
         KitList entryRooms;
         readonly List<FriendEntry> entryRoomList = new List<FriendEntry>();
@@ -47,12 +46,9 @@ namespace ArtOfRallyMultiplayer
             entryCrossplay = KitSelector.Create(col, "crossplay", new[] { "no", "sí" }, Crossplay ? 1 : 0, i => SetCrossplay(i == 1));
             entryInvite = KitButton.Create(col, "unirse a la invitación", () => { AcceptPendingInvite(); });
             entryCreate = KitButton.Create(col, "crear sala", CreateRoom);
+            // Con crossplay se entra con el ID de la sala; sin él, por las salas de los amigos de Steam.
+            entryFind = KitButton.Create(col, "entrar en una sala", ShowCodeScreen);
             KitScreen.Space(col, 30f);
-            // Con crossplay: entrar con el ID de la sala. Sin él: las salas de los amigos de Steam.
-            entryCodeHeader = Line(col, Kit.TextKind.Header, "entrar en una sala", 700f, 40f);
-            entryCode = KitCode.Create(col, "ID de la sala", 4, JoinCrossRoom);
-            entryFind = KitButton.Create(col, "buscar sala", () => JoinCrossRoom(entryCode.Value));
-            entryCodeHint = Line(col, Kit.TextKind.Info, "Izquierda y derecha cambian la cifra; aceptar pasa a la siguiente. También puedes teclearlo.", 1000f, 60f);
             entryRoomsHeader = Line(col, Kit.TextKind.Header, "salas de tus amigos", 700f, 40f);
             entryRooms = KitList.Create(col, "Rooms", 700f, 8);
             entryRooms.SetEmptyText("Ninguno de tus amigos tiene una sala abierta ahora mismo.");
@@ -77,7 +73,7 @@ namespace ArtOfRallyMultiplayer
             if (entryCrossplay.Index != (on ? 1 : 0)) entryCrossplay.SetIndex(on ? 1 : 0);
             entryIntro.text = on ? "Carreras entre Steam y Epic Games en la misma red de ZeroTier, hasta " + MaxPlayers + " pilotos."
                                  : "Carreras simultáneas con tus amigos de Steam, hasta " + MaxPlayers + " pilotos.";
-            foreach (var c in new Component[] { entryCodeHeader, entryCode, entryFind, entryCodeHint }) c.gameObject.SetActive(on);
+            entryFind.gameObject.SetActive(on);
             entryRoomsHeader.gameObject.SetActive(!on);
             entryRooms.gameObject.SetActive(!on);
 
@@ -109,7 +105,7 @@ namespace ArtOfRallyMultiplayer
                              : Status ?? "";
 
             // Navegación: se rehace solo cuando cambia lo que se puede seleccionar.
-            var items = new List<Selectable> { entryCrossplay, entryInvite, entryCreate, entryCode, entryFind };
+            var items = new List<Selectable> { entryCrossplay, entryInvite, entryCreate, entryFind };
             for (int i = 0; i < entryRoomList.Count; i++) items.Add(entryRooms.Rows[i]);
             var key = new System.Text.StringBuilder();
             foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
@@ -127,8 +123,39 @@ namespace ArtOfRallyMultiplayer
             entryScreen.Push(EntryFirst);
         }
 
-        GameObject EntryFirst => PendingInviteLobby != CSteamID.Nil ? entryInvite.gameObject
-                               : Crossplay ? entryCode.gameObject : entryCreate.gameObject;
+        GameObject EntryFirst => PendingInviteLobby != CSteamID.Nil ? entryInvite.gameObject : entryCreate.gameObject;
+
+        // ------------------------------------------------------------ ID de la sala (crossplay)
+
+        KitScreen codeScreen;
+        KitCode codeDigits;
+        Text codeStatus;
+
+        internal bool CodeScreenOpen => codeScreen && codeScreen.IsTop;
+
+        void ShowCodeScreen()
+        {
+            if (!codeScreen)
+            {
+                var s = KitScreen.Create("Multiplayer Room ID", "ID de la sala");
+                KitScreen.Space(s.Column, 20f);
+                codeDigits = KitCode.Create(s.Column, 4, JoinCrossRoom);
+                KitScreen.Space(s.Column, 40f);
+                codeStatus = Line(s.Column, Kit.TextKind.Info, "", 1000f, 80f);
+                s.Pushed = () => { Error = null; codeDigits.Clear(); };
+                s.Popped = CancelCross; // «atrás» durante la búsqueda la cancela
+                codeScreen = s;
+            }
+            codeScreen.Push(codeDigits.gameObject);
+        }
+
+        void TickCodeScreen()
+        {
+            if (!CodeScreenOpen) return;
+            codeDigits.Locked = Busy;
+            codeStatus.text = !string.IsNullOrEmpty(Error) ? Error
+                            : Status ?? "Teclea el ID que te ha pasado el anfitrión. Con el mando: cruceta y aceptar.";
+        }
 
         // ------------------------------------------------------------ sala
 
@@ -145,7 +172,7 @@ namespace ArtOfRallyMultiplayer
         float nextRoomRefresh;
 
         internal bool RoomScreenOpen => roomScreen && roomScreen.IsTop;
-        internal bool ModScreenOpen => EntryScreenOpen || RoomScreenOpen || ConditionsScreenOpen || GarageScreenOpen || confirm.IsOpen;
+        internal bool ModScreenOpen => EntryScreenOpen || CodeScreenOpen || RoomScreenOpen || ConditionsScreenOpen || GarageScreenOpen || confirm.IsOpen;
 
         void BuildRoomScreen()
         {
