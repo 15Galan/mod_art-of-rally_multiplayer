@@ -399,6 +399,8 @@ namespace ArtOfRallyMultiplayer
             if (pm == null || pm.PlayerObject == null) return;
 
             UpdateLocalPhase(em);
+            // Con colisiones, tu coche reparte los choques con los demás (ver LocalCarHits).
+            if (Plan.Collisions && !pm.PlayerObject.GetComponent<LocalCarHits>()) pm.PlayerObject.AddComponent<LocalCarHits>();
             // El progreso se mide desde el punto de salida (igual para todos, estén en la casilla que estén).
             if (!Track.Ready) Track.Build(Grid.Spawn(Plan.Forward)?.position ?? pm.PlayerObject.transform.position, Plan.Forward);
             LocalProgress = Track.Update(pm.PlayerObject.transform.position);
