@@ -93,7 +93,7 @@ namespace ArtOfRallyMultiplayer
             var items = new List<Selectable> { entryInvite, entryCreate };
             for (int i = 0; i < entryRoomList.Count; i++) items.Add(entryRooms.Rows[i]);
             var key = new System.Text.StringBuilder();
-            foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
+            foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
             if (key.ToString() == entryNavKey) return;
             entryNavKey = key.ToString();
             KitScreen.LinkVertical(items);
@@ -264,9 +264,9 @@ namespace ArtOfRallyMultiplayer
             var rightCol = new List<Selectable>();
             for (int i = 0; i < Friends.Count; i++) rightCol.Add(roomFriends.Rows[i]);
             var key = new System.Text.StringBuilder();
-            foreach (var x in left) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
+            foreach (var x in left) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
             key.Append('|');
-            foreach (var x in rightCol) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
+            foreach (var x in rightCol) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
             if (key.ToString() == roomNavKey) return;
             roomNavKey = key.ToString();
             KitScreen.LinkVertical(left);

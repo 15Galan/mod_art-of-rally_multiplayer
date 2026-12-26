@@ -255,7 +255,7 @@ namespace ArtOfRallyMultiplayer
 
             var items = new List<Selectable> { garageCar, garageLivery, garageReady, garageBack };
             var key = new System.Text.StringBuilder();
-            foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.IsInteractable() ? '1' : '0');
+            foreach (var x in items) key.Append(x.gameObject.activeInHierarchy && x.interactable ? '1' : '0');
             if (key.ToString() == garageNavKey) return;
             garageNavKey = key.ToString();
             KitScreen.LinkVertical(items);

@@ -115,10 +115,12 @@ namespace ArtOfRallyMultiplayer.Ui
         {
             Bind();
             value.text = Value;
-            bool active = !readOnly && IsInteractable();
+            // Según el propio selector, no su pantalla: una pantalla tapada por otra deja de ser
+            // interactiva, y lo que se pintara entonces se quedaría en gris al volver a ella.
+            bool active = !readOnly && interactable;
             left.enabled = active && index > 0;
             right.enabled = active && index < options.Count - 1;
-            Color c = !IsInteractable() ? Kit.Disabled : selected && !readOnly ? Kit.Selected : Kit.Deselected;
+            Color c = !interactable ? Kit.Disabled : selected && !readOnly ? Kit.Selected : Kit.Deselected;
             label.color = value.color = left.color = right.color = c;
         }
 
