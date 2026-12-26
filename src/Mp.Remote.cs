@@ -60,6 +60,7 @@ namespace ArtOfRallyMultiplayer
                 var current = PeerLivery(p);
                 if (p.Car.Prefab == p.CarPrefab && RemoteCar.LiveryKeyOf(current) != p.Car.LiveryKey)
                     p.Car.ApplyLivery(p.CarPrefab, current);
+                p.Car.SetMass(p.Mass);
                 p.Car.Update(p, now, local);
             }
         }

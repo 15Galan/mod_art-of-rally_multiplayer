@@ -275,6 +275,12 @@ namespace ArtOfRallyMultiplayer
         public string LiveryKey { get; private set; } = "";
         public static string LiveryKeyOf(Livery l) => l == null ? "" : l.Type + "|" + l.Name + "|" + l.TexturePath;
 
+        /// <summary>Masa real del coche (la del prefab es genérica: el juego la carga del reglaje).</summary>
+        public void SetMass(float kg)
+        {
+            if (body && kg > 1f && !Mathf.Approximately(body.mass, kg)) body.mass = kg;
+        }
+
         public void SetCollisions(bool on)
         {
             collisionsWanted = on;

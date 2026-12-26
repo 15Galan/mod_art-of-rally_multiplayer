@@ -24,6 +24,7 @@ namespace ArtOfRallyMultiplayer
         public int Version;
         public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
         public bool GarageReady;        // ha marcado «listo» en el garaje
+        public float Mass;              // masa de su coche en el tramo (kg); 0 = aún no se sabe
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -326,6 +327,13 @@ namespace ArtOfRallyMultiplayer
         }
 
         /// <summary>Países que tiene este jugador (Australia es un DLC), como máscara de bits.</summary>
+        /// <summary>Masa de tu coche en el tramo (kg), o 0 si aún no hay coche.</summary>
+        internal static float LocalCarMass()
+        {
+            var body = ExistingEventManager()?.playerManager?.playerRigidBody;
+            return body ? body.mass : 0f;
+        }
+
         internal static int LocalAreas()
         {
             int mask = 0;
@@ -464,6 +472,7 @@ namespace ArtOfRallyMultiplayer
                     from.FinishMs = r.ReadInt32();
                     from.Areas = r.ReadInt32();
                     from.GarageReady = r.ReadBoolean();
+                    from.Mass = r.ReadSingle();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -563,6 +572,8 @@ namespace ArtOfRallyMultiplayer
                 w.Write(LocalFinishMs);
                 w.Write(LocalAreas());
                 w.Write(GarageReady);
+                // El peso real sale del reglaje del coche al arrancarlo: las copias remotas no lo tienen.
+                w.Write(LocalCarMass());
             });
         }
 
