@@ -111,9 +111,14 @@ namespace ArtOfRallyMultiplayer
             // Dónde van los faros (lo usa un script del coche que se quita a continuación).
             headlightAt = Root.GetComponentInChildren<HeadlightManager>(true)?.HeadlightPosition;
 
-            // Datos de las ruedas para animarlas.
+            // Datos de las ruedas para animarlas. El modelo de cada rueda está en «model»:
+            // «modelTransform» lo rellena la rueda al arrancar, y aquí no se llega a ejecutar.
             foreach (var w in Root.GetComponentsInChildren<Wheel>(true))
-                if (w.modelTransform) wheels.Add((w.modelTransform, w.maxSteeringAngle, Mathf.Max(0.2f, w.radius)));
+            {
+                var model = w.model ? w.model.transform : w.modelTransform;
+                if (model) wheels.Add((model, w.maxSteeringAngle, Mathf.Max(0.2f, w.radius)));
+            }
+            if (wheels.Count == 0) Plugin.Log.LogWarning("Remote car " + Prefab + ": no wheel models to animate.");
 
             // Fuera scripts del juego (varias pasadas por dependencias RequireComponent).
             for (int pass = 0; pass < 4; pass++)
