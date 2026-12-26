@@ -8,24 +8,30 @@ para trabajar como lo hacemos.
 ## Cómo trabajamos
 
 - Habla en español con nosotros.
+- Antes de empezar, consulta GitHub (`git fetch`, `gh issue list`, `gh pr list`) y cuenta qué ha
+  cambiado y cómo afecta a lo que vas a hacer.
+- Solo se trabaja en un *issue* aprobado (un comentario de cada uno de los dos) y asignado a quien
+  te lo pide. Si no lo hay, propón abrirlo (plantilla «error» o «propuesta») en lugar de
+  programar.
 - Antes de programar algo que no sea trivial:
   - investiga el juego;
   - **propón el diseño**: qué se verá, cómo se comporta y qué tiene que decidir el usuario;
   - programa cuando lo aprueben.
-- Cada cambio va en su rama (`feat/`, `fix/`, `chore/`…) desde `dev`:
+- Al empezar un *issue*, asígnaselo a quien te lo pide y pásalo a 🟡 Completando en el tablero.
+- Cada cambio va en su rama desde `dev`, con el número de su *issue* (`fix/21-colisiones`):
   - con commits atómicos;
   - en Conventional Commits, en español;
+  - con el número del *issue* al final del título: `fix(colisiones): … (#21)`;
   - **sin `Co-Authored-By`**.
 - **Nunca** hagas *push* a `dev` ni a `master`, ni unas ramas, ni apruebes *pull requests*:
-  - sube la rama y abre la *pull request* contra `dev` con `gh pr create`;
+  - sube la rama y abre la *pull request* contra `dev` con `gh pr create`, con `Closes #N`;
   - la revisa y aprueba otra persona.
 - Solo se reescribe el historial (`rebase`, `--amend`) de ramas que no se han subido.
 - Al terminar un cambio:
   1. compila sin avisos;
   2. instala (`-p:Install=true`);
   3. pide que lo prueben en el juego, con capturas o el registro si algo falla;
-  4. en la hoja de ruta de [CONTRIBUTING.md](CONTRIBUTING.md), marca sus tareas con 🟡 (en
-     prueba), y con 🟢 (completada) cuando lo confirmen.
+  4. el *issue* sigue en 🟡 Completando del tablero hasta que se une su *pull request*.
 - Al responder, di qué está probado en el juego y qué solo compila.
 - Las preferencias de cada uno (rutas, cómo reiniciar el juego…) van en `CLAUDE.local.md`, que
   no se sube.
