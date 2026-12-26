@@ -38,7 +38,7 @@ namespace ArtOfRallyMultiplayer
         public CSteamID Lobby;     // sala de art of rally en la que está (Nil si ninguna)
     }
 
-    /// <summary>Sala de Steam + mensajería P2P.</summary>
+    /// <summary>Sala de Steam + mensajería P2P. Las de crossplay (Mp.Cross) se desvían desde aquí.</summary>
     public sealed partial class Mp
     {
         internal const int MaxPlayers = 6;
@@ -73,28 +73,45 @@ namespace ArtOfRallyMultiplayer
         readonly byte[] recvBuffer = new byte[4096];
         float nextFriendsRefresh, nextPing, nextHeartbeat;
 
-        internal bool InRoom => Lobby.IsValid() && Lobby != CSteamID.Nil;
-        internal CSteamID Me => SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
-        internal CSteamID Owner => InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
+        internal bool InRoom => crossIn || Lobby.IsValid() && Lobby != CSteamID.Nil;
+        internal CSteamID Me => crossIn ? crossMe : SteamReady ? SteamUser.GetSteamID() : CSteamID.Nil;
+        internal CSteamID Owner => crossIn ? crossHost : InRoom ? SteamMatchmaking.GetLobbyOwner(Lobby) : CSteamID.Nil;
         internal bool IsHost => InRoom && Owner == Me;
 
         internal bool Collisions
         {
             get
             {
-                if (!InRoom) return localCollisions;
+                if (!InRoom || crossIn) return localCollisions;
                 string v = SteamMatchmaking.GetLobbyData(Lobby, CollisionKey);
                 return v != "0";
             }
             set
             {
                 localCollisions = value;
-                if (IsHost) SteamMatchmaking.SetLobbyData(Lobby, CollisionKey, value ? "1" : "0");
+                if (IsHost && !crossIn) SteamMatchmaking.SetLobbyData(Lobby, CollisionKey, value ? "1" : "0");
             }
         }
         bool localCollisions = true;
 
+        bool steamMissing;      // esta versión del juego no lleva Steam: no se vuelve a intentar
+
+        /// <summary>
+        /// Aparte de ConnectSteam: si el juego no lleva Steam (la versión de Epic), el fallo salta al
+        /// entrar en ese método, antes que su «try». Sin Steam queda el crossplay.
+        /// </summary>
         void InitSteam()
+        {
+            if (steamMissing) return;
+            try { ConnectSteam(); }
+            catch (Exception e) when (e is TypeLoadException || e is MissingMethodException || e is IOException || e is DllNotFoundException)
+            {
+                steamMissing = true;
+                Plugin.Log.LogInfo("This game has no Steam (" + e.GetType().Name + "): only crossplay rooms.");
+            }
+        }
+
+        void ConnectSteam()
         {
             try
             {
@@ -145,6 +162,7 @@ namespace ArtOfRallyMultiplayer
                 if (lobby == Lobby) return;
                 LeaveLobby();
             }
+            SetCrossplay(false); // una invitación de Steam lleva a una sala de Steam
             Busy = true; Error = null; Status = "Entrando en la sala…";
             crEnter.Set(SteamMatchmaking.JoinLobby(lobby));
         }
@@ -156,11 +174,15 @@ namespace ArtOfRallyMultiplayer
             foreach (var p in Peers.Values)
             {
                 p.Car?.Destroy();
-                SteamNetworking.CloseP2PSessionWithUser(p.Id);
+                if (!crossIn) SteamNetworking.CloseP2PSessionWithUser(p.Id);
             }
             Peers.Clear();
-            SteamMatchmaking.LeaveLobby(Lobby);
-            Lobby = CSteamID.Nil;
+            if (crossIn) DropCross();
+            else
+            {
+                SteamMatchmaking.LeaveLobby(Lobby);
+                Lobby = CSteamID.Nil;
+            }
             Invited.Clear();
             kicked.Clear();
             OnLeftRoom();
@@ -225,7 +247,7 @@ namespace ArtOfRallyMultiplayer
 
         void OnChatUpdate(LobbyChatUpdate_t u)
         {
-            if (!InRoom || u.m_ulSteamIDLobby != Lobby.m_SteamID) return;
+            if (!InRoom || crossIn || u.m_ulSteamIDLobby != Lobby.m_SteamID) return;
             var who = new CSteamID(u.m_ulSteamIDUserChanged);
             var change = (EChatMemberStateChange)u.m_rgfChatMemberStateChange;
             if ((change & EChatMemberStateChange.k_EChatMemberStateChangeEntered) != 0)
@@ -274,7 +296,7 @@ namespace ArtOfRallyMultiplayer
 
         internal bool IsMember(CSteamID id)
         {
-            if (!InRoom) return false;
+            if (!InRoom || crossIn) return false;
             int n = SteamMatchmaking.GetNumLobbyMembers(Lobby);
             for (int i = 0; i < n; i++)
                 if (SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i) == id) return true;
@@ -286,13 +308,17 @@ namespace ArtOfRallyMultiplayer
         {
             var list = new List<CSteamID>();
             if (!InRoom) return list;
-            var owner = Owner;
-            list.Add(owner);
-            int n = SteamMatchmaking.GetNumLobbyMembers(Lobby);
-            for (int i = 0; i < n; i++)
+            if (crossIn) list.AddRange(crossMembers);
+            else
             {
-                var m = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i);
-                if (m != owner) list.Add(m);
+                var owner = Owner;
+                list.Add(owner);
+                int n = SteamMatchmaking.GetNumLobbyMembers(Lobby);
+                for (int i = 0; i < n; i++)
+                {
+                    var m = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i);
+                    if (m != owner) list.Add(m);
+                }
             }
             foreach (ulong b in bots.Keys) if (list.Count < MaxPlayers) list.Add(new CSteamID(b));
             return list;
@@ -313,14 +339,14 @@ namespace ArtOfRallyMultiplayer
                     p = new Peer { Id = m };
                     Peers[m.m_SteamID] = p;
                 }
-                p.Name = SteamFriends.GetFriendPersonaName(m);
+                p.Name = crossIn ? CrossNameOf(m) : SteamFriends.GetFriendPersonaName(m);
             }
             var gone = new List<ulong>();
             foreach (var kv in Peers) if (!present.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (var id in gone)
             {
                 Peers[id].Car?.Destroy();
-                SteamNetworking.CloseP2PSessionWithUser(Peers[id].Id);
+                if (!crossIn) SteamNetworking.CloseP2PSessionWithUser(Peers[id].Id);
                 Peers.Remove(id);
             }
         }
@@ -348,8 +374,9 @@ namespace ArtOfRallyMultiplayer
 
         internal string NameOf(CSteamID id)
         {
-            if (id == Me) return SteamFriends.GetPersonaName();
+            if (id == Me) return crossIn ? CrossNameOf(id) : SteamFriends.GetPersonaName();
             if (Peers.TryGetValue(id.m_SteamID, out var p)) return p.Name;
+            if (crossIn) return CrossNameOf(id);
             return SteamFriends.GetFriendPersonaName(id);
         }
 
@@ -357,6 +384,7 @@ namespace ArtOfRallyMultiplayer
         {
             if (!IsHost || id == Me) return;
             if (RemoveBot(id)) return;
+            if (crossIn) { cross.Kick(id.m_SteamID); return; }
             kicked.Add(id.m_SteamID);
             Send(id, Packet.Build(Msg.Kick, null), true);
             Plugin.Log.LogInfo("Driver kicked from the room.");
@@ -412,6 +440,7 @@ namespace ArtOfRallyMultiplayer
         {
             if (!InRoom || to == Me) return;
             if (IsBot(to)) return;
+            if (crossIn) { cross.Send(to.m_SteamID, data, reliable); return; }
             SteamNetworking.SendP2PPacket(to, data, (uint)data.Length,
                 reliable ? EP2PSend.k_EP2PSendReliable : EP2PSend.k_EP2PSendUnreliableNoDelay, Channel);
         }
@@ -424,6 +453,7 @@ namespace ArtOfRallyMultiplayer
         void PumpNetwork()
         {
             if (!InRoom) return;
+            if (crossIn) { PumpCross(); return; }
             while (SteamNetworking.IsP2PPacketAvailable(out uint size, Channel))
             {
                 byte[] buf = size <= recvBuffer.Length ? recvBuffer : new byte[size];
@@ -433,16 +463,21 @@ namespace ArtOfRallyMultiplayer
                     RefreshMembers();
                     if (!Peers.TryGetValue(from.m_SteamID, out peer)) continue; // no es de la sala
                 }
-                try
-                {
-                    using (var ms = new MemoryStream(buf, 0, (int)read))
-                    using (var r = new BinaryReader(ms, Encoding.UTF8))
-                        Handle(peer, (Msg)r.ReadByte(), r);
-                }
-                catch (Exception e)
-                {
-                    Plugin.Log.LogWarning("Invalid packet: " + e.Message);
-                }
+                Read(peer, buf, (int)read);
+            }
+        }
+
+        void Read(Peer from, byte[] data, int length)
+        {
+            try
+            {
+                using (var ms = new MemoryStream(data, 0, length))
+                using (var r = new BinaryReader(ms, Encoding.UTF8))
+                    Handle(from, (Msg)r.ReadByte(), r);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Invalid packet: " + e.Message);
             }
         }
 
@@ -568,9 +603,10 @@ namespace ArtOfRallyMultiplayer
 
         void TickNetwork(float now)
         {
-            if (!SteamReady) return;
+            TickCross();
+            if (!SteamReady && !crossIn) return;
             PumpNetwork();
-            if (now >= nextFriendsRefresh && LobbyWindowOpen)
+            if (now >= nextFriendsRefresh && LobbyWindowOpen && !Crossplay && !crossIn)
             {
                 nextFriendsRefresh = now + 3f;
                 RefreshFriends();
@@ -581,7 +617,7 @@ namespace ArtOfRallyMultiplayer
                 nextHeartbeat = now + 1f;
                 RefreshMembers();
                 Broadcast(BuildState(), true);
-                if (IsHost) PublishLobbyInfo();
+                if (IsHost && !crossIn) PublishLobbyInfo();
                 // Mientras el anfitrión elige, se repiten las condiciones para quien acabe de entrar.
                 if (IsHost && HostSettingUp) BroadcastConditions();
             }

@@ -22,6 +22,8 @@ namespace ArtOfRallyMultiplayer
         internal static ManualLogSource Log;
         internal static BepInEx.Configuration.ConfigEntry<bool> TestDrivers;
         internal static BepInEx.Configuration.ConfigEntry<bool> CheckForUpdates;
+        internal static BepInEx.Configuration.ConfigEntry<bool> Crossplay;
+        internal static BepInEx.Configuration.ConfigEntry<string> PlayerName;
 
         private void Awake()
         {
@@ -30,6 +32,10 @@ namespace ArtOfRallyMultiplayer
                 "Muestra en la sala el botón para añadir pilotos simulados (solo el anfitrión). Para probar el mod sin amigos.");
             CheckForUpdates = Config.Bind("Updates", "CheckForUpdates", true,
                 "Al arrancar, busca en GitHub una versión nueva del mod y ofrece instalarla.");
+            Crossplay = Config.Bind("Crossplay", "Enabled", false,
+                "Salas por ID en una red de ZeroTier, para jugar entre Steam y Epic Games. Se cambia en la pantalla «multijugador».");
+            PlayerName = Config.Bind("Crossplay", "PlayerName", "",
+                "Tu nombre en las salas de crossplay. Vacío: el de Steam o, sin Steam, «piloto» y un número.");
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 
             var root = new GameObject("Multiplayer");
