@@ -6,7 +6,7 @@
     <RootNamespace>ArtOfRallyMultiplayer</RootNamespace>
     <LangVersion>latest</LangVersion>
     <!-- Versión del mod: la sube la rama que trae los cambios (ver CONTRIBUTING.md). -->
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
