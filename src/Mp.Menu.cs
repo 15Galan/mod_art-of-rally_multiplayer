@@ -74,6 +74,8 @@ namespace ArtOfRallyMultiplayer
             TickRallyScreen();
             TickGarageScreen(now);
             TickLineup(now);
+            TickPodiumOpen();
+            TickPodium(now);
             // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
             if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
             else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);

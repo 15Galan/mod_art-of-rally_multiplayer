@@ -165,16 +165,16 @@ namespace ArtOfRallyMultiplayer
             RefreshSpecSelectors();
             bool rallyOn = rally && !Rally.Over;
             resultsAgain.Text = rally ? "otro rally" : "otra carrera";
-            resultsAgain.gameObject.SetActive(IsHost);
+            resultsAgain.gameObject.SetActive(IsHost && !(rally && HasPodium(Rally))); // con podio, «otro rally» va en él
             resultsAgain.SetEnabled(RaceOver && !rallyOn);
-            resultsBack.Text = rallyOn && !OutOfRally ? "abandonar el rally" : "volver a la sala";
+            resultsBack.Text = rallyOn && !OutOfRally ? "abandonar el rally" : rally && HasPodium(Rally) ? "ver el podio" : "volver a la sala";
             resultsBack.SetEnabled(!IsHost || RaceOver);
             var items = new List<Selectable>();
             if (rally) items.Add(resultsView);
             if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
-            items.Add(resultsAgain);
+            if (resultsAgain.gameObject.activeSelf) items.Add(resultsAgain);
             items.Add(resultsBack);
-            string key = rally + "|" + Spectating + "|" + IsHost + "|" + resultsAgain.interactable + "|" + resultsBack.interactable;
+            string key = resultsAgain.gameObject.activeSelf + "|" + rally + "|" + Spectating + "|" + IsHost + "|" + resultsAgain.interactable + "|" + resultsBack.interactable;
             if (key != resultsNavKey)
             {
                 resultsNavKey = key;

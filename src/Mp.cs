@@ -141,7 +141,7 @@ namespace ArtOfRallyMultiplayer
                 if (RaceActive) ResetStageObjects();
                 return;
             }
-            if (Plan?.Rally != null) RestoreSingleStage();
+            if (Plan?.Rally != null) { CapturePodium(); RestoreSingleStage(); }
             // De vuelta al menú principal: la carrera ha terminado.
             reopenRoom = RaceActive && InRoom;
             foreach (var p in Peers.Values) { p.Car?.Destroy(); p.Car = null; p.Buffer.Clear(); }
