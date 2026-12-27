@@ -20,6 +20,7 @@ namespace ArtOfRallyMultiplayer
         KitScreen gridScreen;
         Text gridHeading, gridSub, gridNote;
         KitButton gridRepairs;
+        internal bool Repairing;        // en la pantalla de reparaciones (la ven los demás en la parrilla)
         readonly List<KitRow> gridRows = new List<KitRow>();
         float gridShownAt = -1f;        // cuándo se abrió la parrilla (-1 = aún no)
         float allArrivedAt = -1f;       // (anfitrión) desde cuándo están todos en la parrilla
@@ -76,6 +77,7 @@ namespace ArtOfRallyMultiplayer
 
         void TickGrid(float now)
         {
+            UpdateRepairing();
             if (!InMpStage || gridShownAt < 0f || gridStarted) return;
             if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
             if (!gridScreen || !gridScreen.InStack) { RestoreGridCamera(); return; }
@@ -116,7 +118,8 @@ namespace ArtOfRallyMultiplayer
                 total++;
                 if (phase >= Phase.PreStage) arrived++;
                 row.Highlight = id == Me;
-                row.Set((i + 1).ToString(), NameOf(id), car ?? "", GridStateText(phase));
+                bool repairing = id == Me ? Repairing : Peers[id.m_SteamID].Repairing;
+                row.Set((i + 1).ToString(), NameOf(id), car ?? "", repairing && phase < Phase.Racing ? "reparando" : GridStateText(phase));
             }
 
             bool repairs = RepairStage;
@@ -148,6 +151,16 @@ namespace ArtOfRallyMultiplayer
         {
             try { return GameModeManager.GetSeasonDataCurrentGameMode().SelectedCar.performancePartsCondition.isNeedingRepairs(); }
             catch { return false; }
+        }
+
+        /// <summary>¿Estás en la pantalla de reparaciones? (encima de la parrilla, antes de la salida)</summary>
+        void UpdateRepairing()
+        {
+            bool now = InMpStage && !gridStarted && gridShownAt >= 0f && gridScreen && !gridScreen.IsTop && RepairStage
+                && Object.FindObjectOfType<RepairsManagerUI>() != null; // solo las activas (no la pausa)
+            if (now == Repairing) return;
+            Repairing = now;
+            SendStateNow();
         }
 
         /// <summary>La pantalla de reparaciones del juego, la misma que abre su pantalla previa.</summary>

@@ -24,6 +24,7 @@ namespace ArtOfRallyMultiplayer
         public int Version;
         public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
         public bool GarageReady;        // ha marcado «listo» en el garaje
+        public bool Repairing;          // rally: en la pantalla de reparaciones de la parrilla
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -464,6 +465,7 @@ namespace ArtOfRallyMultiplayer
                     from.FinishMs = r.ReadInt32();
                     from.Areas = r.ReadInt32();
                     from.GarageReady = r.ReadBoolean();
+                    from.Repairing = r.ReadBoolean();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -578,6 +580,7 @@ namespace ArtOfRallyMultiplayer
                 w.Write(LocalFinishMs);
                 w.Write(LocalAreas());
                 w.Write(GarageReady);
+                w.Write(Repairing);
             });
         }
 
