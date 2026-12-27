@@ -121,7 +121,8 @@ namespace ArtOfRallyMultiplayer
         float nextRoomRefresh;
 
         internal bool RoomScreenOpen => roomScreen && roomScreen.IsTop;
-        internal bool ModScreenOpen => EntryScreenOpen || RoomScreenOpen || ConditionsScreenOpen || GarageScreenOpen || confirm.IsOpen;
+        internal bool ModScreenOpen => EntryScreenOpen || RoomScreenOpen || ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen
+            || GarageScreenOpen || confirm.IsOpen;
 
         void BuildRoomScreen()
         {
