@@ -30,6 +30,9 @@ namespace ArtOfRallyMultiplayer
             public bool Braking;          // reduciendo (luces de freno)
         }
 
+        /// <summary>Velocidad (y aceleración) respecto a la original, para que los tramos de prueba no se hagan eternos.</summary>
+        const float BotSpeed = 1.75f;
+
         readonly Dictionary<ulong, Bot> bots = new Dictionary<ulong, Bot>();
         float carHeight; bool gridKnown; // altura del coche sobre el suelo (la del coche local)
 
@@ -188,7 +191,7 @@ namespace ArtOfRallyMultiplayer
                 b.Lateral = Vector3.Dot(pos - onPath, Vector3.Cross(Vector3.up, tan).normalized);
                 b.Lane = Random.Range(-0.7f, 0.7f);
                 b.Speed = 0f;
-                b.MaxSpeed = Random.Range(17f, 25f);
+                b.MaxSpeed = Random.Range(17f, 25f) * BotSpeed;
                 b.DnfAt = Random.value < 0.2f ? Random.Range(0.3f, 0.8f) : -1f;
                 b.ReadyAt = now + Random.Range(1.5f, 6f);
                 b.StartedAt = -1f;
@@ -217,7 +220,7 @@ namespace ArtOfRallyMultiplayer
             float angle = Vector3.Angle(Vector3.ProjectOnPlane(t0, Vector3.up), Vector3.ProjectOnPlane(t1, Vector3.up));
             float target = b.MaxSpeed * Mathf.Clamp(1f - angle / 100f, 0.35f, 1f);
             if (dt > 0f) b.Braking = b.Speed > target + 0.5f;
-            b.Speed = Mathf.MoveTowards(b.Speed, target, (b.Speed < target ? 4.5f : 9f) * dt);
+            b.Speed = Mathf.MoveTowards(b.Speed, target, (b.Speed < target ? 4.5f : 9f) * BotSpeed * dt);
             b.Distance += b.Speed * dt;
 
             float progress = Mathf.Clamp01((b.Distance - Track.StartDistance) / Mathf.Max(1f, Track.EndDistance - Track.StartDistance));
