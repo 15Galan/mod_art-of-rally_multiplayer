@@ -17,8 +17,13 @@ namespace ArtOfRallyMultiplayer
     /// </summary>
     public sealed partial class Mp
     {
-        /// <summary>Segundos entre el cierre de un tramo y la carga del siguiente.</summary>
-        const float RallyGap = 20f;
+        /// <summary>Segundos con los resultados a la vista antes de cargar el siguiente tramo.</summary>
+        const float RallyGap = 5f;
+        /// <summary>Lo más que se espera, desde el cierre, a que todos vean los resultados.</summary>
+        const float ResultsWaitMax = 15f;
+        float closedAt = -1f;               // (anfitrión) cierre del tramo, esperando a los resultados
+        readonly HashSet<ulong> resultsSeen = new HashSet<ulong>(); // (anfitrión) ya ven los resultados
+        int resultsSeenFor;                 // carrera a la que se refiere resultsSeen
 
         /// <summary>Modo de la última partida preparada: «otra» vuelve a sus opciones.</summary>
         internal enum GameModeKind : byte { Quick = 0, Rally = 1 }
@@ -249,8 +254,9 @@ namespace ArtOfRallyMultiplayer
             }
             CheckRallyOver(info);
             Broadcast(Packet.Build(Msg.RallyState, info.Write), true);
-            nextStageAt = info.Over ? -1f : now + RallyGap;
-            Plugin.Log.LogInfo(info.Over ? "Rally over." : $"Stage {k + 1} closed: next one in {RallyGap} s.");
+            nextStageAt = -1f;
+            closedAt = info.Over ? -1f : now;
+            Plugin.Log.LogInfo(info.Over ? "Rally over." : $"Stage {k + 1} closed: waiting for everyone to see the results.");
         }
 
         /// <summary>
@@ -297,6 +303,7 @@ namespace ArtOfRallyMultiplayer
         void TickRally(float now)
         {
             PublishRallyLock();
+            if (IsHost) HostTickResultsWait(now);
             if (!InMpStage || !InRally || nextStageAt < 0f || now < nextStageAt) return;
             nextStageAt = -1f;
             if (IsHost) HostNextStage();
@@ -336,12 +343,57 @@ namespace ArtOfRallyMultiplayer
             LoadRallyStage();
         }
 
+        /// <summary>Al abrirse los resultados en un rally: el anfitrión lo apunta y los invitados se lo dicen.</summary>
+        void ReportResultsShown()
+        {
+            if (!InRally || Plan == null) return;
+            if (IsHost) OnResultsShown(Me, Plan.RaceId);
+            else Send(Owner, Packet.Build(Msg.ResultsShown, w => w.Write(Plan.RaceId)), true);
+        }
+
+        void OnResultsShown(CSteamID id, int raceId)
+        {
+            if (Plan == null || raceId != Plan.RaceId) return;
+            if (resultsSeenFor != raceId) { resultsSeenFor = raceId; resultsSeen.Clear(); }
+            resultsSeen.Add(id.m_SteamID);
+        }
+
+        /// <summary>
+        /// Anfitrión: tras cerrarse el tramo, la cuenta atrás hasta el siguiente empieza cuando todos
+        /// los que siguen en el rally ven ya los resultados (el último en llegar tarda: la animación de
+        /// meta). Los pilotos de prueba no tienen pantalla: cuentan como vistos.
+        /// </summary>
+        void HostTickResultsWait(float now)
+        {
+            var info = Rally;
+            if (closedAt < 0f || info == null || info.Over || !InMpStage) return;
+            bool all = true;
+            foreach (var d in info.Drivers)
+            {
+                if (d.Out || bots.ContainsKey(d.Id)) continue;
+                if (resultsSeenFor != Plan.RaceId || !resultsSeen.Contains(d.Id)) { all = false; break; }
+            }
+            if (!all && now < closedAt + ResultsWaitMax) return;
+            closedAt = -1f;
+            nextStageAt = now + RallyGap;
+            int race = Plan.RaceId;
+            Broadcast(Packet.Build(Msg.NextIn, w => { w.Write(race); w.Write(RallyGap); }), true);
+            Plugin.Log.LogInfo(all ? $"Everyone sees the results: next stage in {RallyGap} s."
+                : $"Results wait over: next stage in {RallyGap} s.");
+        }
+
+        void OnNextIn(int raceId, float seconds, float rttToHost)
+        {
+            if (Plan?.Rally == null || raceId != Plan.RaceId || Plan.Rally.Over || !InMpStage) return;
+            nextStageAt = Time.realtimeSinceStartup + Mathf.Max(0f, seconds - rttToHost * 0.5f);
+        }
+
         void OnRallyState(RallyInfo info)
         {
             if (Plan?.Rally == null || Plan.Rally.RallyId != info.RallyId) return;
             bool wasOut = OutOfRally;
             Plan.Rally = info;
-            nextStageAt = info.Over || !InMpStage ? -1f : Time.realtimeSinceStartup + RallyGap;
+            if (info.Over) nextStageAt = -1f;
             if (!wasOut && OutOfRally && !info.Over) ShowNotice("Has quedado fuera del rally: lo verás desde la sala.", 8f);
         }
 

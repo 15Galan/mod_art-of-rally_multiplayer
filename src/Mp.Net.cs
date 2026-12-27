@@ -509,6 +509,12 @@ namespace ArtOfRallyMultiplayer
                 case Msg.Next:
                     if (fromHost) OnNext(RacePlan.Read(r));
                     break;
+                case Msg.ResultsShown:
+                    if (IsHost) OnResultsShown(from.Id, r.ReadInt32());
+                    break;
+                case Msg.NextIn:
+                    if (fromHost) OnNextIn(r.ReadInt32(), r.ReadSingle(), from.Rtt);
+                    break;
                 case Msg.Again:
                     if (fromHost) OnAgain(r.ReadInt32());
                     break;

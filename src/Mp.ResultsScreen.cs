@@ -47,6 +47,7 @@ namespace ArtOfRallyMultiplayer
             RefreshResultsScreen();
             pm.AddPanelClearHistory(resultsScreen.Panel);
             Plugin.Log.LogInfo("Results opened.");
+            ReportResultsShown();
         }
 
         void BuildResultsScreen(PanelManager pm)
@@ -159,7 +160,7 @@ namespace ArtOfRallyMultiplayer
                 : Rally.Over ? (IsHost ? "Rally terminado. Puedes preparar otro." : "Rally terminado. El anfitrión puede preparar otro.")
                 : OutOfRally ? "Has quedado fuera del rally: volverás a la sala al empezar el siguiente tramo."
                 : next >= 0f ? "Siguiente tramo en " + Mathf.CeilToInt(next) + " s: " + Rally.Stages[Rally.Index + 1].Name.ToLower() + "."
-                : "Apuntando los tiempos…";
+                : "Esperando a que todos vean los resultados…";
 
             RefreshSpecSelectors();
             bool rallyOn = rally && !Rally.Over;

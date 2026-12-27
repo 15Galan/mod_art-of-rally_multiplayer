@@ -43,6 +43,8 @@ namespace ArtOfRallyMultiplayer
         RallyConditions = 19, // opciones del rally por etapas que está eligiendo el anfitrión
         RallyState = 20,      // tiempos del rally al cerrarse un tramo
         Next = 21,            // plan del siguiente tramo del rally: todos lo cargan al momento
+        ResultsShown = 22,    // (invitado → anfitrión) ya ves los resultados del tramo: raceId
+        NextIn = 23,          // cuenta atrás hasta el siguiente tramo: raceId, segundos
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
