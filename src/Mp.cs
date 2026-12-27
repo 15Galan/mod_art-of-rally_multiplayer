@@ -330,6 +330,7 @@ namespace ArtOfRallyMultiplayer
             pendingApply = false;
             RaceActive = true;
             racedRaceId = Plan.RaceId;
+            if (Plan.Rally == null || Plan.Rally.Index == 0) ResetCarCondition();
             LocalPhase = Phase.Loading;
             LocalFinishMs = -1;
             GoReceived = false;
