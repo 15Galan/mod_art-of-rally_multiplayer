@@ -255,7 +255,7 @@ namespace ArtOfRallyMultiplayer
             CheckRallyOver(info);
             Broadcast(Packet.Build(Msg.RallyState, info.Write), true);
             nextStageAt = -1f;
-            closedAt = info.Over ? -1f : now;
+            closedAt = info.Over && !HasPodium(info) ? -1f : now; // al acabar, el podio tras los resultados
             Plugin.Log.LogInfo(info.Over ? "Rally over." : $"Stage {k + 1} closed: waiting for everyone to see the results.");
         }
 
@@ -306,7 +306,8 @@ namespace ArtOfRallyMultiplayer
             if (IsHost) HostTickResultsWait(now);
             if (!InMpStage || !InRally || nextStageAt < 0f || now < nextStageAt) return;
             nextStageAt = -1f;
-            if (IsHost) HostNextStage();
+            if (Rally.Over) GoToPodium(); // cada uno, a la vez (la cuenta atrás es la misma)
+            else if (IsHost) HostNextStage();
         }
 
         /// <summary>Anfitrión: todos los que siguen en el rally cargan el siguiente tramo.</summary>
@@ -331,6 +332,13 @@ namespace ArtOfRallyMultiplayer
             {
                 Broadcast(Packet.Build(Msg.RallyState, info.Write), true);
                 Plugin.Log.LogInfo("Rally over: not enough drivers left.");
+                if (HasPodium(info))
+                {
+                    // Al podio ya: los resultados se han visto durante la espera.
+                    int race = Plan.RaceId;
+                    Broadcast(Packet.Build(Msg.NextIn, w => { w.Write(race); w.Write(0f); }), true);
+                    nextStageAt = Time.realtimeSinceStartup;
+                }
                 return;
             }
             info.Index++;
@@ -366,7 +374,7 @@ namespace ArtOfRallyMultiplayer
         void HostTickResultsWait(float now)
         {
             var info = Rally;
-            if (closedAt < 0f || info == null || info.Over || !InMpStage) return;
+            if (closedAt < 0f || info == null || (info.Over && !HasPodium(info)) || !InMpStage) return;
             bool all = true;
             foreach (var d in info.Drivers)
             {
@@ -384,7 +392,7 @@ namespace ArtOfRallyMultiplayer
 
         void OnNextIn(int raceId, float seconds, float rttToHost)
         {
-            if (Plan?.Rally == null || raceId != Plan.RaceId || Plan.Rally.Over || !InMpStage) return;
+            if (Plan?.Rally == null || raceId != Plan.RaceId || (Plan.Rally.Over && !HasPodium(Plan.Rally)) || !InMpStage) return;
             nextStageAt = Time.realtimeSinceStartup + Mathf.Max(0f, seconds - rttToHost * 0.5f);
         }
 
@@ -424,6 +432,15 @@ namespace ArtOfRallyMultiplayer
         }
 
         /// <summary>Anfitrión: da el rally por terminado (p. ej. al abandonarlo él).</summary>
+        /// <summary>Al acabar el rally, todos al menú, donde se abre el podio.</summary>
+        void GoToPodium()
+        {
+            Plugin.Log.LogInfo("Rally over: to the podium.");
+            try { CarMaterialManager.DisableDirtLock(); } catch { }
+            Time.timeScale = 1f;
+            SceneLoader.LoadLevel(MainMenuScene);
+        }
+
         void HostEndRally()
         {
             var info = Rally;

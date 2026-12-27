@@ -157,6 +157,7 @@ namespace ArtOfRallyMultiplayer
             float next = NextStageCountdown;
             resultsNote.text = !RaceOver ? (closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s." : "Esperando a los demás…")
                 : !rally ? (IsHost ? "Carrera terminada. Puedes preparar otra." : "Carrera terminada. El anfitrión puede preparar otra.")
+                : Rally.Over && HasPodium(Rally) ? (next >= 0f ? "¡Rally terminado! El podio, en " + Mathf.CeilToInt(next) + " s." : "¡Rally terminado! Esperando a que todos vean los resultados…")
                 : Rally.Over ? (IsHost ? "Rally terminado. Puedes preparar otro." : "Rally terminado. El anfitrión puede preparar otro.")
                 : OutOfRally ? "Has quedado fuera del rally: volverás a la sala al empezar el siguiente tramo."
                 : next >= 0f ? "Siguiente tramo en " + Mathf.CeilToInt(next) + " s: " + Rally.Stages[Rally.Index + 1].Name.ToLower() + "."
