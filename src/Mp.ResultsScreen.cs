@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ArtOfRallyMultiplayer.Ui;
+using Steamworks;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -17,8 +18,10 @@ namespace ArtOfRallyMultiplayer
         Text resultsHeading, resultsSub, resultsNote;
         readonly List<KitRow> resultsRows = new List<KitRow>();
         KitButton resultsAgain, resultsBack;
-        KitSelector specFollow, specCamera;
+        KitSelector specFollow, specCamera, resultsView;
         string specOptionsKey;
+        bool resultsGeneral;        // rally: clasificación general (si no, la del tramo)
+        int resultsGeneralFor;      // carrera en la que ya se pasó sola a la general
         bool againAfterMenu;        // (anfitrión) al llegar al menú, a las condiciones
         float nextResultsRefresh;
         string resultsNavKey;
@@ -53,7 +56,13 @@ namespace ArtOfRallyMultiplayer
             var col = s.Column;
             resultsHeading = Line(col, Kit.TextKind.Body, "", 1000f, 44f);
             resultsSub = Line(col, Kit.TextKind.Info, "", 1000f, 36f);
-            KitScreen.Space(col, 24f);
+            KitScreen.Space(col, 12f);
+            resultsView = KitSelector.Create(col, "clasificación", new[] { "general", "tramo" }, 1, i =>
+            {
+                resultsGeneral = i == 0;
+                nextResultsRefresh = 0f;
+            });
+            KitScreen.Space(col, 12f);
             resultsRows.Clear();
             for (int i = 0; i < MaxPlayers; i++)
             {
@@ -77,7 +86,7 @@ namespace ArtOfRallyMultiplayer
         /// <summary>Anfitrión: todos vuelven al menú y él a la pantalla de condiciones (las de antes).</summary>
         void HostAgain()
         {
-            if (!IsHost || !RaceOver || Plan == null) return;
+            if (!IsHost || !RaceOver || Plan == null || (InRally && !Rally.Over)) return;
             Broadcast(Packet.Build(Msg.Again, w => w.Write(Plan.RaceId)), true);
             Plugin.Log.LogInfo("Another race.");
             againAfterMenu = true;
@@ -95,7 +104,9 @@ namespace ArtOfRallyMultiplayer
         {
             if (!againAfterMenu || !RoomScreenOpen) return;
             againAfterMenu = false;
-            if (IsHost) HostBeginSetup();
+            if (!IsHost) return;
+            if (lastMode == GameModeKind.Rally) HostBeginRallySetup();
+            else HostBeginSetup();
         }
 
         /// <summary>Vuelve al menú (y de ahí a la sala) sin esperar a nadie.</summary>
@@ -115,7 +126,7 @@ namespace ArtOfRallyMultiplayer
         void RefreshResultsScreen()
         {
             var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
-            resultsHeading.text = AreaManager.GetAreaStringLocalized((AreaManager.Areas)Plan.Area) + "  ·  " + Plan.StageName.ToLower();
+            resultsHeading.text = StageHeading();
             var sub = new List<string>();
             if (stage != null)
             {
@@ -128,6 +139,52 @@ namespace ArtOfRallyMultiplayer
             if (!Plan.Collisions) sub.Add("sin colisiones");
             resultsSub.text = string.Join("  ·  ", sub);
 
+            // Rally: al cerrarse el tramo se pasa (una vez) a la general, ya con sus tiempos.
+            bool rally = InRally;
+            resultsView.gameObject.SetActive(rally);
+            if (rally && RaceOver && resultsGeneralFor != Plan.RaceId && Rally.Drivers.Exists(d => d.Times.Count > Rally.Index))
+            {
+                resultsGeneralFor = Plan.RaceId;
+                resultsGeneral = true;
+            }
+            if (!rally) resultsGeneral = false;
+            resultsView.SetIndex(resultsGeneral ? 0 : 1);
+            if (resultsGeneral) RefreshGeneralRows();
+            else RefreshStageRows();
+
+            float closing = RaceEndCountdown;
+            float next = NextStageCountdown;
+            resultsNote.text = !RaceOver ? (closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s." : "Esperando a los demás…")
+                : !rally ? (IsHost ? "Carrera terminada. Puedes preparar otra." : "Carrera terminada. El anfitrión puede preparar otra.")
+                : Rally.Over ? (IsHost ? "Rally terminado. Puedes preparar otro." : "Rally terminado. El anfitrión puede preparar otro.")
+                : OutOfRally ? "Has quedado fuera del rally: volverás a la sala al empezar el siguiente tramo."
+                : next >= 0f ? "Siguiente tramo en " + Mathf.CeilToInt(next) + " s: " + Rally.Stages[Rally.Index + 1].Name.ToLower() + "."
+                : "Apuntando los tiempos…";
+
+            RefreshSpecSelectors();
+            bool rallyOn = rally && !Rally.Over;
+            resultsAgain.Text = rally ? "otro rally" : "otra carrera";
+            resultsAgain.gameObject.SetActive(IsHost);
+            resultsAgain.SetEnabled(RaceOver && !rallyOn);
+            resultsBack.Text = rallyOn && !OutOfRally ? "abandonar el rally" : "volver a la sala";
+            resultsBack.SetEnabled(!IsHost || RaceOver);
+            var items = new List<Selectable>();
+            if (rally) items.Add(resultsView);
+            if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
+            items.Add(resultsAgain);
+            items.Add(resultsBack);
+            string key = rally + "|" + Spectating + "|" + IsHost + "|" + resultsAgain.interactable + "|" + resultsBack.interactable;
+            if (key != resultsNavKey)
+            {
+                resultsNavKey = key;
+                KitScreen.LinkVertical(items);
+            }
+            KeepResultsSelection(items);
+        }
+
+        /// <summary>Clasificación del tramo: llegados por tiempo, en carrera por progreso y abandonos.</summary>
+        void RefreshStageRows()
+        {
             var standings = Standings();
             int leaderMs = standings.Count > 0 && standings[0].phase == Phase.Finished ? standings[0].ms : -1;
             for (int i = 0; i < resultsRows.Count; i++)
@@ -149,27 +206,63 @@ namespace ArtOfRallyMultiplayer
                 row.Highlight = s.id == Me;
                 row.Set(s.phase == Phase.Finished ? (i + 1).ToString() : "–", NameOf(s.id), car ?? "", time, extra);
             }
+        }
 
-            float closing = RaceEndCountdown;
-            resultsNote.text = RaceOver ? (IsHost ? "Carrera terminada. Puedes preparar otra." : "Carrera terminada. El anfitrión puede preparar otra.")
-                : closing >= 0f ? "Esperando a los demás: la carrera se cierra en " + Mathf.CeilToInt(closing) + " s."
-                : "Esperando a los demás…";
-
-            RefreshSpecSelectors();
-            resultsAgain.gameObject.SetActive(IsHost);
-            resultsAgain.SetEnabled(RaceOver);
-            resultsBack.SetEnabled(!IsHost || RaceOver);
-            var items = new List<Selectable>();
-            if (Spectating) { items.Add(specFollow); items.Add(specCamera); }
-            items.Add(resultsAgain);
-            items.Add(resultsBack);
-            string key = Spectating + "|" + IsHost + "|" + resultsAgain.interactable + "|" + resultsBack.interactable;
-            if (key != resultsNavKey)
+        /// <summary>
+        /// Clasificación general del rally: quienes siguen, por tiempo acumulado, y después quienes
+        /// quedaron fuera, con el tramo en que abandonaron. Mientras el tramo sigue abierto ya cuenta
+        /// a quienes lo han terminado (y quienes siguen corriendo van detrás, «en carrera»).
+        /// </summary>
+        void RefreshGeneralRows()
+        {
+            var info = Rally;
+            int k = info.Index;
+            var list = new List<(RallyDriver d, long total, int completed, bool outNow, int outAt, bool racing)>();
+            foreach (var d in info.Drivers)
             {
-                resultsNavKey = key;
-                KitScreen.LinkVertical(items);
+                long total = d.Total;
+                int completed = d.Completed, outAt = d.Times.IndexOf(-1);
+                bool outNow = d.Out, racing = false;
+                if (!d.Out && d.Times.Count <= k)
+                {
+                    // Tramo aún sin cerrar: lo que se sabe de él.
+                    var id = new CSteamID(d.Id);
+                    var ph = PhaseOf(id);
+                    int ms = id == Me ? LocalFinishMs : Peers.TryGetValue(d.Id, out var p) ? p.FinishMs : -1;
+                    if (ph == Phase.Finished && ms >= 0) { total += ms; completed++; }
+                    else if (ph == Phase.Dnf) { outNow = true; outAt = k; }
+                    else racing = true;
+                }
+                list.Add((d, total, completed, outNow, outAt, racing));
             }
-            KeepResultsSelection(items);
+            list.Sort((a, b) =>
+            {
+                if (a.outNow != b.outNow) return a.outNow ? 1 : -1;
+                if (a.completed != b.completed) return b.completed.CompareTo(a.completed);
+                return a.outNow ? 0 : a.total.CompareTo(b.total);
+            });
+            int best = list.Count > 0 && !list[0].outNow ? list[0].completed : -1;
+            long leader = best > 0 ? list[0].total : -1;
+            for (int i = 0; i < resultsRows.Count; i++)
+            {
+                var row = resultsRows[i];
+                if (i >= list.Count) { row.gameObject.SetActive(false); continue; }
+                row.gameObject.SetActive(true);
+                var e = list[i];
+                var id = new CSteamID(e.d.Id);
+                string car = string.IsNullOrEmpty(e.d.Car) ? CarOf(id) : e.d.Car;
+                string time, extra = null;
+                bool ranked = !e.outNow && !e.racing && e.completed == best;
+                if (e.outNow) time = e.outAt >= 0 ? "abandono (tramo " + (e.outAt + 1) + ")" : "fuera del rally";
+                else if (e.racing) { time = "en carrera"; if (e.completed > 0) extra = FormatTime((int)e.total); }
+                else
+                {
+                    time = e.completed > 0 ? FormatTime((int)e.total) : "–";
+                    if (ranked && leader >= 0 && i > 0) extra = "+" + FormatTime((int)(e.total - leader));
+                }
+                row.Highlight = id == Me;
+                row.Set(ranked || (!e.outNow && !e.racing) ? (i + 1).ToString() : "–", e.d.Name, car ?? "", time, extra);
+            }
         }
 
         /// <summary>
