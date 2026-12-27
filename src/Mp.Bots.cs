@@ -139,6 +139,7 @@ namespace ArtOfRallyMultiplayer
         void TickBotRace(Peer p, Bot b, float now)
         {
             if (Plan == null || !Plan.Grid.Contains(p.Id.m_SteamID)) { p.Phase = Phase.Menu; return; }
+            if (b.RaceId != Plan.RaceId) { ResetBotForStage(p, b, Plan.RaceId); gridKnown = false; } // siguiente tramo del rally
             p.RaceId = Plan.RaceId;
             if (p.Phase == Phase.Finished || p.Phase == Phase.Dnf) { SendBotSnap(p, b, now, 0f); return; }
             if (RaceOver && p.Phase == Phase.Racing)

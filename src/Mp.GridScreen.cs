@@ -83,7 +83,7 @@ namespace ArtOfRallyMultiplayer
         void RefreshGridScreen()
         {
             var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
-            gridHeading.text = AreaManager.GetAreaStringLocalized((AreaManager.Areas)Plan.Area) + "  ·  " + Plan.StageName.ToLower();
+            gridHeading.text = StageHeading();
             var sub = new List<string>();
             if (stage != null)
             {
@@ -180,6 +180,7 @@ namespace ArtOfRallyMultiplayer
         void AbandonAndLeave()
         {
             if (LocalPhase < Phase.Finished) OnLocalFinished(true);
+            if (IsHost && InRally) HostEndRally(); // sin el anfitrión no hay rally
             Plugin.Log.LogInfo("Retired: back to the room.");
             try { CarMaterialManager.DisableDirtLock(); } catch { }
             Time.timeScale = 1f;

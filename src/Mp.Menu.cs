@@ -84,9 +84,10 @@ namespace ArtOfRallyMultiplayer
             if (!IsHost && guestShowConditions && (RoomScreenOpen || top == panels.MainPanel))
             {
                 guestShowConditions = false;
-                ShowConditionsScreen();
+                if (guestSetupMode == GameModeKind.Rally) ShowRallyScreen();
+                else ShowConditionsScreen();
             }
-            else if (!IsHost && ConditionsScreenOpen && !GuestHostChoosing && Plan == null) panels.GoBack();
+            else if (!IsHost && (ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen) && !GuestHostChoosing && Plan == null) panels.GoBack();
             // El anfitrión ha cancelado la carrera: fuera del garaje.
             else if (!IsHost && GarageScreenOpen && Plan == null) panels.GoBack();
 
@@ -109,7 +110,7 @@ namespace ArtOfRallyMultiplayer
 
             // Invitado: aplicar el tramo del anfitrión y llevarle al garaje.
             if (!IsHost && InRoom && pendingApply && Plan != null && !applying
-                && (idle || ConditionsScreenOpen))
+                && (idle || ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen))
             {
                 pendingApply = false;
                 ApplyPlan(Plan);

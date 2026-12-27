@@ -75,12 +75,13 @@ namespace ArtOfRallyMultiplayer
                 row.SetWidths(0f, 330f, 200f, 120f, 0f);
                 bool sameVersion = SteamMatchmaking.GetLobbyData(f.Lobby, DataKey) == Plugin.ProtocolVersion.ToString();
                 int.TryParse(SteamMatchmaking.GetLobbyData(f.Lobby, MembersKey), out int n);
-                bool racing = SteamMatchmaking.GetLobbyData(f.Lobby, RaceKey) == "1";
+                string race = SteamMatchmaking.GetLobbyData(f.Lobby, RaceKey);
+                bool racing = race == "1", rallying = race == "2"; // en un rally no se puede entrar
                 bool full = n >= MaxPlayers;
-                string detail = (n > 0 ? n + "/" + MaxPlayers + " pilotos" : "sala") + (racing ? " · en carrera" : "");
-                string action = !sameVersion ? "otra versión" : full ? "llena" : "entrar";
+                string detail = (n > 0 ? n + "/" + MaxPlayers + " pilotos" : "sala") + (rallying ? " · rally en marcha" : racing ? " · en carrera" : "");
+                string action = !sameVersion ? "otra versión" : full ? "llena" : rallying ? "en rally" : "entrar";
                 row.Set(null, f.Name, detail, action);
-                row.interactable = can && sameVersion && !full;
+                row.interactable = can && sameVersion && !full && !rallying;
                 var lobby = f.Lobby;
                 row.Submitted = () => JoinLobby(lobby);
             }
@@ -139,7 +140,7 @@ namespace ArtOfRallyMultiplayer
             // Modos de juego (anfitrión) y, separados por un hueco como en el menú principal, los
             // ajustes de la sala.
             roomQuick = KitButton.Create(col, "carrera rápida", HostBeginSetup);
-            roomRally = KitButton.Create(col, "rally por etapas", ShowRallyScreen);
+            roomRally = KitButton.Create(col, "rally por etapas", HostBeginRallySetup);
             roomConditions = KitButton.Create(col, "ver condiciones", ShowConditionsScreen);
             KitScreen.Space(col, 30f);
             roomInviteSteam = KitButton.Create(col, "invitar desde steam", OpenSteamInviteOverlay);

@@ -109,6 +109,9 @@ namespace ArtOfRallyMultiplayer
             try { TickRaceEnd(now); }
             catch (Exception e) { LogOnce("Race close: " + e); }
 
+            try { TickRally(now); }
+            catch (Exception e) { LogOnce("Rally: " + e); }
+
             try { TickResults(now); }
             catch (Exception e) { LogOnce("Results: " + e); }
 
@@ -132,7 +135,13 @@ namespace ArtOfRallyMultiplayer
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.buildIndex != MainMenuScene) return;
+            if (scene.buildIndex != MainMenuScene)
+            {
+                // Rally: del tramo anterior al siguiente sin pasar por el menú.
+                if (RaceActive) ResetStageObjects();
+                return;
+            }
+            if (Plan?.Rally != null) RestoreSingleStage();
             // De vuelta al menú principal: la carrera ha terminado.
             reopenRoom = RaceActive && InRoom;
             foreach (var p in Peers.Values) { p.Car?.Destroy(); p.Car = null; p.Buffer.Clear(); }
@@ -149,6 +158,32 @@ namespace ArtOfRallyMultiplayer
             ResetMenuRefs();
             if (Plan != null && !IsHost) pendingApply = true; // llegó un plan nuevo durante la carrera
             SendStateNow();
+        }
+
+        /// <summary>Lo que pertenecía a la escena del tramo anterior (coches de los demás, recorrido, parrilla).</summary>
+        void ResetStageObjects()
+        {
+            foreach (var p in Peers.Values) { p.Car?.Destroy(); p.Car = null; p.Buffer.Clear(); }
+            Track.Clear();
+            gridShownAt = -1f;
+        }
+
+        /// <summary>
+        /// De vuelta de un rally, la contrarreloj vuelve a tener un solo tramo (el primero), para que
+        /// la de un jugador no cargue uno de los del rally ni muestre sus estampas.
+        /// </summary>
+        static void RestoreSingleStage()
+        {
+            try
+            {
+                var rd = GameModeManager.GetRallyDataCurrentGameMode();
+                if (rd?.StageList == null) return;
+                var first = rd.StageList.Count > 0 ? rd.StageList[0] : null;
+                rd.SetStageCount(1);
+                if (first != null) rd.SetStage(0, first);
+                rd.CurrentStageIndex = 0;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Rally: could not restore the time attack stage: " + e.Message); }
         }
 
         void OnEnteredRoom()
@@ -190,7 +225,8 @@ namespace ArtOfRallyMultiplayer
             Plan = null;
             HostSettingUp = true;
             LocalPhase = Phase.Setup;
-            Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+            lastMode = GameModeKind.Quick;
+            Broadcast(Packet.Build(Msg.Setup, w => { w.Write(setupRaceId); w.Write((byte)GameModeKind.Quick); }), true);
             var c = Conditions.Clone();
             NormalizeConditions(c);
             SetConditions(c);
@@ -249,7 +285,7 @@ namespace ArtOfRallyMultiplayer
                 if (Members().Count < 2) return;
                 setupRaceId = UnityEngine.Random.Range(1, int.MaxValue);
                 HostSettingUp = true;
-                Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+                Broadcast(Packet.Build(Msg.Setup, w => { w.Write(setupRaceId); w.Write((byte)GameModeKind.Quick); }), true);
             }
             var p = BuildPlanFromSelection();
             if (p == null) return;
@@ -271,7 +307,12 @@ namespace ArtOfRallyMultiplayer
         internal void OnLoadFirstStage()
         {
             if (!InRoom || GameModeManager.GameMode != GameModeManager.GAME_MODES.TIME_ATTACK) return;
-            if (IsHost)
+            if (IsHost && Plan?.Rally != null)
+            {
+                // Rally: el plan del tramo ya está decidido (los tramos se sortearon al empezar).
+                Broadcast(Packet.Build(Msg.Plan, Plan.Write), true);
+            }
+            else if (IsHost)
             {
                 if (!HostSettingUp && Plan == null) return; // contrarreloj en solitario
                 var fresh = BuildPlanFromSelection();
@@ -294,6 +335,9 @@ namespace ArtOfRallyMultiplayer
             GoReceived = false;
             goSent = false;
             goSentTo.Clear();
+            nextStageAt = -1f;
+            gridShownAt = -1f; // la del tramo anterior daría la salida antes de llegar a la parrilla
+            allArrivedAt = -1f;
             ResetRaceEnd();
             SendStateNow();
             Plugin.Log.LogInfo("Loading multiplayer stage " + Plan.RaceId);
@@ -301,9 +345,10 @@ namespace ArtOfRallyMultiplayer
 
         // ------------------------------------------------------ invitado
 
-        void OnHostSetup(int raceId)
+        void OnHostSetup(int raceId, GameModeKind mode)
         {
             GuestHostChoosing = true;
+            guestSetupMode = mode;
             guestShowConditions = true;
             // Si vuelves antes de que se cierre, los demás siguen corriendo: en la sala verás cómo va.
             if (RaceOver) ShowNotice("El anfitrión está eligiendo el tramo…", 5f);
@@ -311,6 +356,8 @@ namespace ArtOfRallyMultiplayer
 
         void OnPlan(RacePlan p)
         {
+            // Un tramo de un rally del que has quedado fuera (lo sigues desde la sala).
+            if (p.Rally != null && !p.Grid.Contains(Me.m_SteamID)) return;
             bool isNew = Plan == null || Plan.RaceId != p.RaceId;
             // El mismo plan repetido (p. ej. al cargar el anfitrión): no hay que volver al garaje.
             if (!isNew && p.SameRace(Plan)) { Plan.Grid = p.Grid; return; }
@@ -375,9 +422,12 @@ namespace ArtOfRallyMultiplayer
                 Plugin.Log.LogWarning(problem);
                 return;
             }
+            if (p.Rally != null) { EnforceRally(p); return; }
             var rd = GameModeManager.GetRallyDataCurrentGameMode();
             var area = (AreaManager.Areas)p.Area;
-            if (rd.StageList == null || rd.StageList.Count == 0) rd.SetStageCount(1);
+            // Un solo tramo (tras un rally quedarían los suyos).
+            if (rd.StageList == null || rd.StageList.Count != 1) rd.SetStageCount(1);
+            rd.CurrentStageIndex = 0;
             rd.SetArea(p.Area);
             int idx = stageIdx;
             rd.SetStage(CustomButtonEvents_TimeChaser.FIRST_STAGE_INDEX, AreaManager.GetStageByIndex(ref idx, area));

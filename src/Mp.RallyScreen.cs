@@ -9,7 +9,7 @@ namespace ArtOfRallyMultiplayer
     /// Opciones del rally por etapas: país, número de tramos y la lista de tramos, además de
     /// categoría, colisiones y nivel de daño. Al pulsar un tramo de la lista se abre su pantalla,
     /// con tramo, sentido y meteorología.
-    /// De momento solo la ve el anfitrión y todavía no pone en marcha el rally.
+    /// El anfitrión la edita y los invitados la ven en directo sin poder cambiarla.
     /// </summary>
     public sealed partial class Mp
     {
@@ -53,7 +53,7 @@ namespace ArtOfRallyMultiplayer
             rallyDamage = KitSelector.Create(col, "nivel de daño", DamageLevelNames(), RallyConditions.DefaultDamage,
                 i => EditRally(r => r.Damage = i));
             KitScreen.Space(col, 30f);
-            rallyGo = KitButton.Create(col, "elegir coche", () => { });
+            rallyGo = KitButton.Create(col, "elegir coche", HostConfirmRally);
             rallyBack = KitButton.Create(col, "volver a la sala", () => rallyScreen.Close());
 
             s.Pushed = () => { rallyDirty = true; rallyNavKey = null; };
@@ -70,16 +70,12 @@ namespace ArtOfRallyMultiplayer
 
         void ShowRallyScreen()
         {
-            if (!IsHost) return;
-            // La primera vez parte de las condiciones de la carrera rápida.
-            if (rally == null)
-                rally = new RallyConditions { Area = Conditions.Area, CarClass = Conditions.CarClass, Collisions = Conditions.Collisions };
-            NormalizeRally(rally);
+            if (rally == null) rally = new RallyConditions(); // (invitado) hasta que lleguen las del anfitrión
             BuildRallyScreen();
             if (rallyScreen.IsTop) return;
             rallyDirty = true;
             RefreshRallyScreen();
-            rallyScreen.Push(rallyArea.gameObject);
+            rallyScreen.Push(IsHost ? rallyArea.gameObject : rallyBack.gameObject);
         }
 
         void EditRally(System.Action<RallyConditions> edit)
@@ -88,6 +84,7 @@ namespace ArtOfRallyMultiplayer
             edit(rally);
             NormalizeRally(rally);
             rallyDirty = true;
+            BroadcastRally();
         }
 
         /// <summary>
@@ -118,7 +115,12 @@ namespace ArtOfRallyMultiplayer
             if (now < nextRallyRefresh && !rallyDirty) return;
             nextRallyRefresh = now + 0.25f;
             // Un piloto nuevo sin algún DLC puede dejar un país imposible.
-            if (rally != null) NormalizeRally(rally);
+            if (IsHost && rally != null)
+            {
+                var before = rally.Clone();
+                NormalizeRally(rally);
+                if (!SameRally(before, rally)) { rallyDirty = true; BroadcastRally(); }
+            }
             if (stage) RefreshRallyStageScreen();
             if (main) RefreshRallyScreen();
         }
@@ -127,9 +129,13 @@ namespace ArtOfRallyMultiplayer
         {
             var r = rally;
             if (r == null) return;
-            bool enough = Members().Count >= 2;
-            rallyInfo.text = enough ? "En desarrollo: todavía no se puede empezar el rally." : "Hacen falta al menos 2 pilotos.";
-            rallyGo.SetEnabled(false);
+            bool host = IsHost, enough = Members().Count >= 2;
+            if (host) rallyInfo.text = enough ? "Los demás ven tus cambios al momento." : "Hacen falta al menos 2 pilotos.";
+            else rallyInfo.text = GuestHostChoosing ? Trim(NameOf(Owner), 24) + " está preparando el rally…"
+                : Plan != null ? "Rally preparado. ¡Elige coche!" : "Opciones del último rally.";
+            rallyGo.gameObject.SetActive(host);
+            rallyGo.SetEnabled(enough);
+            foreach (var sel in new[] { rallyArea, rallyCount, rallyClass, rallyCollisions, rallyDamage }) sel.ReadOnly = !host;
 
             int n = r.Stages.Count;
             if (rallyDirty)
@@ -164,13 +170,23 @@ namespace ArtOfRallyMultiplayer
                 rallyDamage.SetIndex(r.Damage);
             }
 
-            string navKey = n + "|" + rallyGo.interactable;
+            string navKey = n + "|" + host + "|" + rallyGo.interactable;
             if (navKey == rallyNavKey) return;
             rallyNavKey = navKey;
             var nav = new List<Selectable> { rallyArea, rallyCount };
             for (int i = 0; i < n; i++) nav.Add(rallyStages.Rows[i]);
             nav.AddRange(new Selectable[] { rallyClass, rallyCollisions, rallyDamage, rallyGo, rallyBack });
             KitScreen.LinkVertical(nav);
+        }
+
+        static bool SameRally(RallyConditions a, RallyConditions b)
+        {
+            if (a.Area != b.Area || a.CarClass != b.CarClass || a.Collisions != b.Collisions || a.Damage != b.Damage
+                || a.Stages.Count != b.Stages.Count) return false;
+            for (int i = 0; i < a.Stages.Count; i++)
+                if (a.Stages[i].Scene != b.Stages[i].Scene || a.Stages[i].Way != b.Stages[i].Way || a.Stages[i].Weather != b.Stages[i].Weather)
+                    return false;
+            return true;
         }
 
         static string RallyStageName(RallyConditions r, RallyStage st)
@@ -204,13 +220,14 @@ namespace ArtOfRallyMultiplayer
 
         void ShowRallyStageScreen(int index)
         {
-            if (!IsHost || rally == null || index < 0 || index >= rally.Stages.Count) return;
+            if (rally == null || index < 0 || index >= rally.Stages.Count) return;
             rallyEditIndex = index;
             BuildRallyStageScreen();
             if (rallyStageScreen.IsTop) return;
             rallyStageScreen.Title.text = "tramo " + (index + 1);
             RefreshRallyStageScreen();
-            rallyStageScreen.Push(rally.StagesForcedRandom ? rallyStageWay.gameObject : rallyStageScene.gameObject);
+            rallyStageScreen.Push(!IsHost ? rallyStageDone.gameObject
+                : rally.StagesForcedRandom ? rallyStageWay.gameObject : rallyStageScene.gameObject);
         }
 
         void EditRallyStage(System.Action<RallyStage> edit)
@@ -219,6 +236,7 @@ namespace ArtOfRallyMultiplayer
             edit(rally.Stages[rallyEditIndex]);
             NormalizeRally(rally);
             rallyDirty = true;
+            BroadcastRally();
             RefreshRallyStageScreen();
         }
 
@@ -243,6 +261,8 @@ namespace ArtOfRallyMultiplayer
             rallyStageWay.SetIndex((int)st.Way);
             // Con el país aleatorio, tramo y clima también lo son: en gris, sin poder elegirlos.
             rallyStageScene.interactable = rallyStageWeather.interactable = !forced;
+            foreach (var sel in new[] { rallyStageScene, rallyStageWay, rallyStageWeather }) sel.ReadOnly = !IsHost;
+            rallyStageDone.Text = IsHost ? "hecho" : "volver";
 
             Stage stage = null;
             if (!forced && st.Scene != RaceConditions.Random && st.Way != RaceConditions.Direction.Random)

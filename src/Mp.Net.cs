@@ -45,7 +45,7 @@ namespace ArtOfRallyMultiplayer
         const string DataKey = "aormp";
         const string CollisionKey = "col";
         internal const string MembersKey = "n";     // pilotos en la sala (lo publica el anfitrión)
-        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha
+        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha, "2" con un rally
         const int Channel = 0;
 
         internal CSteamID Lobby = CSteamID.Nil;
@@ -480,7 +480,7 @@ namespace ArtOfRallyMultiplayer
                     Error = "El anfitrión te ha expulsado de la sala.";
                     break;
                 case Msg.Setup:
-                    if (fromHost) OnHostSetup(r.ReadInt32());
+                    if (fromHost) OnHostSetup(r.ReadInt32(), (GameModeKind)r.ReadByte());
                     break;
                 case Msg.Plan:
                     if (fromHost) OnPlan(RacePlan.Read(r));
@@ -499,6 +499,15 @@ namespace ArtOfRallyMultiplayer
                     break;
                 case Msg.RaceInfo:
                     if (fromHost) OnRaceInfo(RacePlan.Read(r));
+                    break;
+                case Msg.RallyConditions:
+                    if (fromHost) OnRallyConditions(RallyConditions.Read(r));
+                    break;
+                case Msg.RallyState:
+                    if (fromHost) OnRallyState(RallyInfo.Read(r));
+                    break;
+                case Msg.Next:
+                    if (fromHost) OnNext(RacePlan.Read(r));
                     break;
                 case Msg.Again:
                     if (fromHost) OnAgain(r.ReadInt32());
@@ -597,7 +606,7 @@ namespace ArtOfRallyMultiplayer
         /// <summary>El anfitrión publica en la sala cuántos pilotos hay y si están en carrera (lo ven los amigos).</summary>
         void PublishLobbyInfo()
         {
-            string n = Members().Count.ToString(), race = RaceActive ? "1" : "0";
+            string n = Members().Count.ToString(), race = InRally && !Rally.Over ? "2" : RaceActive ? "1" : "0";
             string key = Lobby.m_SteamID + "|" + n + "|" + race; // incluye la sala: se republica al cambiar de sala
             if (publishedInfo == key) return;
             publishedInfo = key;
