@@ -10,8 +10,9 @@ namespace ArtOfRallyMultiplayer
     /// anfitrión apunta los tiempos y, pasados unos segundos, todos cargan el siguiente desde el
     /// propio tramo, sin volver al menú ni al garaje.
     ///
-    /// Quien no termina un tramo (abandono, daño terminal o fuera de tiempo) queda fuera del rally y
-    /// vuelve a la sala, donde lo sigue en directo. El rally termina en el último tramo, cuando quedan
+    /// Quien abandona un tramo (por voluntad propia o por daño terminal) queda fuera del rally y
+    /// vuelve a la sala, donde lo sigue en directo. Quien sigue corriendo cuando se cierra el tramo
+    /// (fuera de tiempo) continúa, con el tiempo hasta el cierre más un minuto. El rally termina en el último tramo, cuando quedan
     /// menos de 2 pilotos o si queda fuera el anfitrión (es quien lo lleva).
     /// </summary>
     public sealed partial class Mp
@@ -23,6 +24,10 @@ namespace ArtOfRallyMultiplayer
         internal enum GameModeKind : byte { Quick = 0, Rally = 1 }
         GameModeKind lastMode = GameModeKind.Quick;
         GameModeKind guestSetupMode;        // (invitado) qué está preparando el anfitrión
+
+        /// <summary>Penalización de quien sigue en el tramo cuando se cierra (fuera de tiempo).</summary>
+        const int TimeoutPenaltyMs = 60000;
+        readonly HashSet<ulong> timedOut = new HashSet<ulong>(); // (anfitrión) fuera de tiempo en el último cierre
 
         float nextStageAt = -1f;            // cuándo se carga el siguiente tramo (-1 = no toca)
         int rallyClosedFor;                 // (anfitrión) carrera cuyo tramo ya se ha apuntado
@@ -216,6 +221,15 @@ namespace ArtOfRallyMultiplayer
             if (!IsHost || info == null || info.Over || rallyClosedFor == Plan.RaceId) return;
             rallyClosedFor = Plan.RaceId;
             int k = info.Index;
+            // Quien se quedó sin terminar al cerrarse el tramo: el tiempo hasta el cierre (todos salen a
+            // la vez, así que es el del primero más la ventana de cierre) más la penalización.
+            int leaderMs = -1;
+            foreach (var id in Participants())
+            {
+                int t = id == Me ? LocalFinishMs : Peers.TryGetValue(id.m_SteamID, out var pp) ? pp.FinishMs : -1;
+                if (PhaseOf(id) == Phase.Finished && t >= 0 && (leaderMs < 0 || t < leaderMs)) leaderMs = t;
+            }
+            int timedOutMs = leaderMs < 0 ? -1 : leaderMs + Mathf.RoundToInt(FinishWindow * 1000f) + TimeoutPenaltyMs;
             foreach (var d in info.Drivers)
             {
                 var id = new CSteamID(d.Id);
@@ -225,6 +239,11 @@ namespace ArtOfRallyMultiplayer
                 int ms = -1;
                 if (Plan.Grid.Contains(d.Id) && IsComing(id) && PhaseOf(id) == Phase.Finished)
                     ms = id == Me ? LocalFinishMs : Peers[d.Id].FinishMs;
+                else if (timedOut.Contains(d.Id) && timedOutMs >= 0)
+                {
+                    ms = timedOutMs;
+                    Plugin.Log.LogInfo("Rally: " + d.Name + " out of time, " + ms + " ms with the penalty.");
+                }
                 if (d.Times.Count == k) d.Times.Add(ms); else d.Times[k] = ms;
                 if (ms < 0) { d.Out = true; Plugin.Log.LogInfo("Rally: " + d.Name + " is out."); }
             }
@@ -232,6 +251,17 @@ namespace ArtOfRallyMultiplayer
             Broadcast(Packet.Build(Msg.RallyState, info.Write), true);
             nextStageAt = info.Over ? -1f : now + RallyGap;
             Plugin.Log.LogInfo(info.Over ? "Rally over." : $"Stage {k + 1} closed: next one in {RallyGap} s.");
+        }
+
+        /// <summary>
+        /// Anfitrión: al cerrarse el tramo por la cuenta atrás, quién seguía corriendo. No han
+        /// abandonado (ni por voluntad ni por daños): siguen en el rally con una penalización.
+        /// </summary>
+        void CollectTimedOut()
+        {
+            timedOut.Clear();
+            foreach (var id in Participants())
+                if (IsComing(id) && PhaseOf(id) < Phase.Finished) timedOut.Add(id.m_SteamID);
         }
 
         /// <summary>El rally termina en el último tramo, con menos de 2 pilotos o sin el anfitrión.</summary>
