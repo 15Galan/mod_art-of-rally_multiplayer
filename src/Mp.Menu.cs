@@ -71,21 +71,25 @@ namespace ArtOfRallyMultiplayer
             TickRoomScreen(now);
             TickAgainInMenu();
             TickConditionsScreen();
+            TickRallyScreen();
             TickGarageScreen(now);
             TickLineup(now);
+            TickPodiumOpen();
+            TickPodium(now);
             // Al entrar o salir de una sala se cambia entre la pantalla de entrada y la de sala.
             if (InRoom && EntryScreenOpen && roomScreen) panels.PopThenAddPanelAddToHistory(roomScreen.Panel);
             else if (!InRoom && RoomScreenOpen && entryScreen) panels.PopThenAddPanelAddToHistory(entryScreen.Panel);
             else if (!InRoom && confirm.IsOpen) panels.GoBack(); // p. ej. «¿expulsar…?» tras quedarse sin sala
-            else if (!InRoom && (ConditionsScreenOpen || GarageScreenOpen)) panels.GoBack();
+            else if (!InRoom && (ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen || GarageScreenOpen)) panels.GoBack();
             // Invitado: el anfitrión ha empezado a elegir las condiciones (se le muestran al momento)
             // o ha cancelado (se vuelve a la sala).
             if (!IsHost && guestShowConditions && (RoomScreenOpen || top == panels.MainPanel))
             {
                 guestShowConditions = false;
-                ShowConditionsScreen();
+                if (guestSetupMode == GameModeKind.Rally) ShowRallyScreen();
+                else ShowConditionsScreen();
             }
-            else if (!IsHost && ConditionsScreenOpen && !GuestHostChoosing && Plan == null) panels.GoBack();
+            else if (!IsHost && (ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen) && !GuestHostChoosing && Plan == null) panels.GoBack();
             // El anfitrión ha cancelado la carrera: fuera del garaje.
             else if (!IsHost && GarageScreenOpen && Plan == null) panels.GoBack();
 
@@ -108,7 +112,7 @@ namespace ArtOfRallyMultiplayer
 
             // Invitado: aplicar el tramo del anfitrión y llevarle al garaje.
             if (!IsHost && InRoom && pendingApply && Plan != null && !applying
-                && (idle || ConditionsScreenOpen))
+                && (idle || ConditionsScreenOpen || RallyScreenOpen || RallyStageScreenOpen))
             {
                 pendingApply = false;
                 ApplyPlan(Plan);

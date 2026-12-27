@@ -220,6 +220,17 @@ namespace ArtOfRallyMultiplayer
         string PlanSummary(RacePlan p)
         {
             var parts = new List<string>();
+            if (p.Rally != null)
+            {
+                // Rally: el país y cuántos tramos (cada uno se ve en las estampas al cargar).
+                parts.Add("rally | " + AreaManager.GetAreaStringLocalized((AreaManager.Areas)p.Area) + " · " + p.Rally.StageCount
+                    + (p.Rally.StageCount == 1 ? " tramo" : " tramos"));
+                var cls = CarManager.GetClassStrings();
+                if (p.CarClass >= 0 && p.CarClass < cls.Count) parts.Add(cls[p.CarClass]);
+                if (!p.Collisions) parts.Add("sin colisiones");
+                parts.Add("daño " + DamageLevelNames()[Mathf.Clamp(p.Rally.Damage, 0, 4)]);
+                return string.Join("  ·  ", parts);
+            }
             parts.Add((p.Secret & RacePlan.SecretStage) != 0 ? "tramo sorpresa"
                 : AreaManager.GetAreaStringLocalized((AreaManager.Areas)p.Area) + " | " + p.StageName.ToLower());
             if ((p.Secret & RacePlan.SecretWeather) == 0) parts.Add(Location.GetWeatherString((ConditionTypes.Weather)p.Weather).ToLower());

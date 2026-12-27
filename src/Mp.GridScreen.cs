@@ -15,9 +15,12 @@ namespace ArtOfRallyMultiplayer
     {
         const float GridPreview = 5f;   // segundos viendo la parrilla con todos ya en ella
         const float GridTimeout = 30f;  // como mucho, se sale sin los que no hayan llegado
+        const float RepairTime = 30f;   // rally: en los tramos con reparaciones, para hacerlas en la parrilla
 
         KitScreen gridScreen;
         Text gridHeading, gridSub, gridNote;
+        KitButton gridRepairs;
+        internal bool Repairing;        // en la pantalla de reparaciones (la ven los demás en la parrilla)
         readonly List<KitRow> gridRows = new List<KitRow>();
         float gridShownAt = -1f;        // cuándo se abrió la parrilla (-1 = aún no)
         float allArrivedAt = -1f;       // (anfitrión) desde cuándo están todos en la parrilla
@@ -42,6 +45,7 @@ namespace ArtOfRallyMultiplayer
             gridScreen.Panel.IsBasePanel = true; // «atrás» no la cierra
             gridStarted = false;
             allArrivedAt = -1f;
+            if (gridRepairs) gridRepairs.gameObject.SetActive(false);
             pm.AddPanelClearHistory(gridScreen.Panel);
             gridShownAt = Time.realtimeSinceStartup;
             nextGridRefresh = 0f;
@@ -65,11 +69,15 @@ namespace ArtOfRallyMultiplayer
             }
             KitScreen.Space(col, 24f);
             gridNote = Line(col, Kit.TextKind.Info, "", 900f, 40f);
+            KitScreen.Space(col, 12f);
+            gridRepairs = KitButton.Create(col, "reparaciones", OpenRepairs);
+            gridRepairs.gameObject.SetActive(false);
             gridScreen = s;
         }
 
         void TickGrid(float now)
         {
+            UpdateRepairing();
             if (!InMpStage || gridShownAt < 0f || gridStarted) return;
             if (GoReceived && LocalPhase < Phase.Finished) { StartFromGrid(); return; }
             if (!gridScreen || !gridScreen.InStack) { RestoreGridCamera(); return; }
@@ -83,7 +91,7 @@ namespace ArtOfRallyMultiplayer
         void RefreshGridScreen()
         {
             var stage = GameModeManager.GetRallyDataCurrentGameMode()?.GetCurrentStage();
-            gridHeading.text = AreaManager.GetAreaStringLocalized((AreaManager.Areas)Plan.Area) + "  ·  " + Plan.StageName.ToLower();
+            gridHeading.text = StageHeading();
             var sub = new List<string>();
             if (stage != null)
             {
@@ -110,13 +118,61 @@ namespace ArtOfRallyMultiplayer
                 total++;
                 if (phase >= Phase.PreStage) arrived++;
                 row.Highlight = id == Me;
-                row.Set((i + 1).ToString(), NameOf(id), car ?? "", GridStateText(phase));
+                bool repairing = id == Me ? Repairing : Peers[id.m_SteamID].Repairing;
+                row.Set((i + 1).ToString(), NameOf(id), car ?? "", repairing && phase < Phase.Racing ? "reparando" : GridStateText(phase));
             }
 
-            float left = Mathf.Max(0f, gridShownAt + GridTimeout - Time.realtimeSinceStartup);
-            gridNote.text = arrived < total
+            bool repairs = RepairStage;
+            float now = Time.realtimeSinceStartup;
+            float left = Mathf.Max(0f, gridShownAt + GridTimeout + (repairs ? RepairTime : 0f) - now);
+            float repairLeft = Mathf.Max(0f, gridShownAt + RepairTime - now);
+            string wait = arrived < total
                 ? "Esperando a los demás pilotos (" + arrived + "/" + total + ")…" + (IsHost ? "  La salida será en " + Mathf.CeilToInt(left) + " s como mucho." : "")
                 : "¡Todos en la parrilla! La salida es en unos segundos.";
+            gridNote.text = !repairs ? wait
+                : repairLeft > 0f ? "Asistencia: tienes unos " + Mathf.CeilToInt(repairLeft) + " s para reparar el coche."
+                : arrived < total ? wait : "Fin de la asistencia: la salida es en unos segundos.";
+
+            // Reparaciones: solo si el coche las necesita (como en el juego).
+            bool show = repairs && NeedsRepairs() && repairLeft > 0f;
+            if (gridRepairs.gameObject.activeSelf != show)
+            {
+                gridRepairs.gameObject.SetActive(show);
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                if (show && es) es.SetSelectedGameObject(gridRepairs.gameObject);
+            }
+        }
+
+        /// <summary>Rally: tramo con asistencia antes de la salida (el 3, el 5…), como en el juego.</summary>
+        bool RepairStage => Plan?.Rally != null && Plan.Rally.Damage > 0
+            && GameModeManager.GetRallyDataCurrentGameMode() is RallyData rd && rd.DoRepairsOnCurrentStage(Plan.Rally.Index);
+
+        static bool NeedsRepairs()
+        {
+            try { return GameModeManager.GetSeasonDataCurrentGameMode().SelectedCar.performancePartsCondition.isNeedingRepairs(); }
+            catch { return false; }
+        }
+
+        /// <summary>¿Estás en la pantalla de reparaciones? (encima de la parrilla, antes de la salida)</summary>
+        void UpdateRepairing()
+        {
+            bool now = InMpStage && !gridStarted && gridShownAt >= 0f && gridScreen && !gridScreen.IsTop && RepairStage
+                && Object.FindObjectOfType<RepairsManagerUI>() != null; // solo las activas (no la pausa)
+            if (now == Repairing) return;
+            Repairing = now;
+            SendStateNow();
+        }
+
+        /// <summary>La pantalla de reparaciones del juego, la misma que abre su pantalla previa.</summary>
+        void OpenRepairs()
+        {
+            if (!InMpStage || gridStarted || !RepairStage) return;
+            try
+            {
+                GameEntryPoint.EventManager.preStageScreen.RepairsButton.onClick.Invoke();
+                Plugin.Log.LogInfo("Repairs opened.");
+            }
+            catch (System.Exception e) { Plugin.Log.LogError("Repairs: " + e); }
         }
 
         static string GridStateText(Phase p)
@@ -143,13 +199,14 @@ namespace ArtOfRallyMultiplayer
         bool HostGridDue(float now)
         {
             if (gridShownAt < 0f) return false;
-            if (now >= gridShownAt + GridTimeout) return true;
+            float extra = RepairStage ? RepairTime : 0f;
+            if (now >= gridShownAt + GridTimeout + extra) return true;
             bool all = true;
             foreach (var id in Participants())
                 if (IsComing(id) && PhaseOf(id) < Phase.PreStage) { all = false; break; }
             if (!all) { allArrivedAt = -1f; return false; }
             if (allArrivedAt < 0f) allArrivedAt = now;
-            return now >= Mathf.Max(allArrivedAt, gridShownAt) + GridPreview;
+            return now >= Mathf.Max(allArrivedAt, gridShownAt) + Mathf.Max(GridPreview, extra);
         }
 
         /// <summary>
@@ -180,6 +237,7 @@ namespace ArtOfRallyMultiplayer
         void AbandonAndLeave()
         {
             if (LocalPhase < Phase.Finished) OnLocalFinished(true);
+            if (IsHost && InRally) HostEndRally(); // sin el anfitrión no hay rally
             Plugin.Log.LogInfo("Retired: back to the room.");
             try { CarMaterialManager.DisableDirtLock(); } catch { }
             Time.timeScale = 1f;

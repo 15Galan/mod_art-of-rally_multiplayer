@@ -95,7 +95,10 @@ namespace ArtOfRallyMultiplayer
                 LiveRace.StageName.ToLower(),
                 Location.GetWeatherString((ConditionTypes.Weather)LiveRace.Weather).ToLower(),
             };
+            if (LiveRace.Rally != null) sub.Insert(0, "rally: tramo " + (LiveRace.Rally.Index + 1) + " de " + LiveRace.Rally.StageCount);
             liveSub.text = string.Join("  ·  ", sub);
+            liveHeader.text = LiveRace.Rally != null ? "rally en marcha" : "carrera en marcha";
+            liveNote.text = LiveRace.Rally != null ? "Podrás correr cuando termine el rally." : "Entrarás en la siguiente carrera.";
 
             int leaderMs = standings.Count > 0 && standings[0].phase == Phase.Finished ? standings[0].ms : -1;
             for (int i = 0; i < standings.Count; i++)

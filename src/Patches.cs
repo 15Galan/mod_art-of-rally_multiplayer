@@ -92,6 +92,54 @@ namespace ArtOfRallyMultiplayer
         }
     }
 
+    /// <summary>
+    /// Estampas de la pantalla de carga: en un rally, tu puesto en cada tramo terminado (el juego lo
+    /// sacaría de sus pilotos simulados, que en multijugador no corren).
+    /// </summary>
+    [HarmonyPatch(typeof(StageCardManager), "GetPlayerStandingForStage")]
+    internal static class StageCardStandingPatch
+    {
+        static void Postfix(int stageIndex, ref string __result)
+        {
+            try
+            {
+                var rank = Mp.I?.RallyStageRank(stageIndex);
+                if (rank != null) __result = rank;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Stage cards: " + e); }
+        }
+    }
+
+    /// <summary>
+    /// La pantalla de carga espera 1 s y carga la escena de golpe: entre tramos de multijugador
+    /// apenas da tiempo a leer las estampas. Ahí espera un poco más (unos 3 s en total).
+    /// </summary>
+    [HarmonyPatch(typeof(LoadingScreen), "Load")]
+    internal static class LoadingScreenTimePatch
+    {
+        const float Seconds = 2f;
+        static readonly System.Reflection.MethodInfo loadNextLevel = AccessTools.Method(typeof(LoadingScreen), "LoadNextLevel");
+
+        static bool Prefix(LoadingScreen __instance, ref IEnumerator __result)
+        {
+            try
+            {
+                var loader = SceneLoader.Instance;
+                bool toStage = loader && loader.NavigateToScene != Mp.MainMenuScene && loader.NavigateToScene != 0;
+                if (Mp.I == null || !Mp.I.RaceActive || !toStage || loadNextLevel == null) return true;
+                __result = Wait(__instance);
+                return false;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Loading screen: " + e); return true; }
+        }
+
+        static IEnumerator Wait(LoadingScreen screen)
+        {
+            yield return new WaitForSecondsRealtime(Seconds);
+            loadNextLevel.Invoke(screen, null);
+        }
+    }
+
     /// <summary>Se va a cargar el tramo.</summary>
     [HarmonyPatch(typeof(RallyManager), nameof(RallyManager.LoadFirstStage))]
     internal static class LoadStagePatch
