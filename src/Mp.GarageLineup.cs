@@ -89,9 +89,9 @@ namespace ArtOfRallyMultiplayer
         }
 
         /// <summary>Copia del coche de escaparate de un modelo, con material propio y la librea dada.</summary>
-        ShowCar CreateShowCar(string prefab, Livery livery)
+        ShowCar CreateShowCar(string prefab, Livery livery, Car.CarClass? carClass = null)
         {
-            var cls = (Car.CarClass)Plan.CarClass;
+            var cls = carClass ?? (Car.CarClass)Plan.CarClass;
             var cars = CarManager.GetCurrentCarsListForClass(cls);
             var list = ChooserList(cls);
             if (cars == null || list == null) return null;
@@ -129,6 +129,7 @@ namespace ArtOfRallyMultiplayer
 
         void TickLineup(float now)
         {
+            if (PodiumScreenOpen) return; // el podio usa la misma escena
             if (!GarageScreenOpen || Plan == null) { ClearLineup(); return; }
             if (now < nextLineup) return;
             nextLineup = now + 0.2f;
@@ -265,13 +266,13 @@ namespace ArtOfRallyMultiplayer
         {
             Vector3 p0 = cam.position;
             Quaternion r0 = cam.rotation;
-            for (float t = 0f; t < 1f && cam && GarageScreenOpen; t += Time.unscaledDeltaTime / seconds)
+            for (float t = 0f; t < 1f && cam && (GarageScreenOpen || PodiumScreenOpen); t += Time.unscaledDeltaTime / seconds)
             {
                 float k = t * t * (3f - 2f * t);
                 cam.SetPositionAndRotation(Vector3.Lerp(p0, pos, k), Quaternion.Slerp(r0, rot, k));
                 yield return null;
             }
-            if (cam && GarageScreenOpen) cam.SetPositionAndRotation(pos, rot);
+            if (cam && (GarageScreenOpen || PodiumScreenOpen)) cam.SetPositionAndRotation(pos, rot);
             lineupMove = null;
         }
 

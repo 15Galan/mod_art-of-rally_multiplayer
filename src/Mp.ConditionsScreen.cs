@@ -43,24 +43,33 @@ namespace ArtOfRallyMultiplayer
             condGo = KitButton.Create(col, "elegir coche", HostConfirmConditions);
             condBack = KitButton.Create(col, "volver a la sala", () => condScreen.Close());
 
-            // Tarjeta del tramo a la derecha de los selectores, como en la contrarreloj.
-            condCard = KitStageCard.Create(s.transform);
-            var card = (RectTransform)condCard.Root.transform;
-            card.anchorMin = card.anchorMax = new Vector2(0f, 0.5f);
-            card.pivot = new Vector2(0f, 1f);
-            card.anchoredPosition = new Vector2(145f + 900f, 290f - 60f);
-            condCardText = Kit.Text(s.transform, Kit.TextKind.Body, "", "Tramo sorpresa");
-            var ct = condCardText.rectTransform;
-            ct.anchorMin = ct.anchorMax = new Vector2(0f, 0.5f);
-            ct.pivot = new Vector2(0f, 1f);
-            ct.anchoredPosition = card.anchoredPosition;
-            ct.sizeDelta = new Vector2(420f, 120f);
-            condCardText.alignment = TextAnchor.UpperLeft;
-            condCardText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            condCard = SideStageCard(s, out condCardText);
 
             s.Pushed = () => { condDirty = true; condNavKey = null; };
             ConditionsChanged += () => condDirty = true;
             condScreen = s;
+        }
+
+        /// <summary>
+        /// Tarjeta del tramo a la derecha de los selectores, como en la contrarreloj, con un texto en
+        /// su lugar para cuando el tramo es aleatorio.
+        /// </summary>
+        static KitStageCard SideStageCard(KitScreen s, out Text text)
+        {
+            var stageCard = KitStageCard.Create(s.transform);
+            var card = (RectTransform)stageCard.Root.transform;
+            card.anchorMin = card.anchorMax = new Vector2(0f, 0.5f);
+            card.pivot = new Vector2(0f, 1f);
+            card.anchoredPosition = new Vector2(145f + 900f, 290f - 60f);
+            text = Kit.Text(s.transform, Kit.TextKind.Body, "", "Tramo sorpresa");
+            var ct = text.rectTransform;
+            ct.anchorMin = ct.anchorMax = new Vector2(0f, 0.5f);
+            ct.pivot = new Vector2(0f, 1f);
+            ct.anchoredPosition = card.anchoredPosition;
+            ct.sizeDelta = new Vector2(420f, 120f);
+            text.alignment = TextAnchor.UpperLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return stageCard;
         }
 
         void ShowConditionsScreen()

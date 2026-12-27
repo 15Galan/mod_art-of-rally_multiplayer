@@ -56,9 +56,11 @@ namespace ArtOfRallyMultiplayer
             if (allDone || (raceEndAt > 0f && now >= raceEndAt))
             {
                 raceOverSentFor = Plan.RaceId;
+                if (Plan.Rally != null) CollectTimedOut(); // antes de que se les cierre el tramo
                 Broadcast(Packet.Build(Msg.RaceOver, w => w.Write(Plan.RaceId)), true);
                 Plugin.Log.LogInfo(allDone ? "Everyone finished: race closed." : "Countdown over: race closed.");
                 OnRaceOver(Plan.RaceId);
+                if (Plan.Rally != null) HostCloseRallyStage(now);
             }
         }
 

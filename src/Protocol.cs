@@ -39,6 +39,12 @@ namespace ArtOfRallyMultiplayer
         RaceOver = 15,  // carrera cerrada
         Again = 16,     // otra carrera: todos al menú y a las condiciones
         RaceInfo = 17,  // carrera en marcha, para quien espera en la sala
+        // 18 es Hit (colisiones, en otra rama).
+        RallyConditions = 19, // opciones del rally por etapas que está eligiendo el anfitrión
+        RallyState = 20,      // tiempos del rally al cerrarse un tramo
+        Next = 21,            // plan del siguiente tramo del rally: todos lo cargan al momento
+        ResultsShown = 22,    // (invitado → anfitrión) ya ves los resultados del tramo: raceId
+        NextIn = 23,          // cuenta atrás hasta el siguiente tramo: raceId, segundos
     }
 
     /// <summary>Configuración de una carrera, decidida por el anfitrión.</summary>
@@ -53,6 +59,8 @@ namespace ArtOfRallyMultiplayer
         public int CarClass;
         public bool Collisions = true;
         public List<ulong> Grid = new List<ulong>();
+        /// <summary>El rally por etapas al que pertenece este tramo (null en una carrera rápida).</summary>
+        public RallyInfo Rally;
         /// <summary>Qué salió del sorteo (no se muestra a los invitados hasta cargar el tramo).</summary>
         public byte Secret;
         public const byte SecretStage = 1, SecretWeather = 2;
@@ -64,6 +72,8 @@ namespace ArtOfRallyMultiplayer
             w.Write(Secret);
             w.Write((byte)Grid.Count);
             foreach (var id in Grid) w.Write(id);
+            w.Write(Rally != null);
+            Rally?.Write(w);
         }
 
         public static RacePlan Read(BinaryReader r)
@@ -76,6 +86,7 @@ namespace ArtOfRallyMultiplayer
             };
             int n = r.ReadByte();
             for (int i = 0; i < n; i++) p.Grid.Add(r.ReadUInt64());
+            if (r.ReadBoolean()) p.Rally = RallyInfo.Read(r);
             return p;
         }
 

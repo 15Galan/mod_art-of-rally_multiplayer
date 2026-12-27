@@ -85,7 +85,7 @@ namespace ArtOfRallyMultiplayer
             {
                 setupRaceId = UnityEngine.Random.Range(1, int.MaxValue);
                 HostSettingUp = true;
-                Broadcast(Packet.Build(Msg.Setup, w => w.Write(setupRaceId)), true);
+                Broadcast(Packet.Build(Msg.Setup, w => { w.Write(setupRaceId); w.Write((byte)GameModeKind.Quick); }), true);
             }
             var p = ResolveConditions(Conditions, out string problem);
             if (p == null) { Error = problem; ShowNotice(problem, 8f); return; }

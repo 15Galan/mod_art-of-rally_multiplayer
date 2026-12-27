@@ -24,6 +24,7 @@ namespace ArtOfRallyMultiplayer
         public int Version;
         public int Areas = -1;          // países que tiene (bit = AreaManager.Areas); -1 = aún no se sabe
         public bool GarageReady;        // ha marcado «listo» en el garaje
+        public bool Repairing;          // rally: en la pantalla de reparaciones de la parrilla
         public readonly List<Snapshot> Buffer = new List<Snapshot>();
         public float ClockOffset = float.NaN; // localNow - remoteTime (mínimo observado)
         public RemoteCar Car;
@@ -45,7 +46,7 @@ namespace ArtOfRallyMultiplayer
         const string DataKey = "aormp";
         const string CollisionKey = "col";
         internal const string MembersKey = "n";     // pilotos en la sala (lo publica el anfitrión)
-        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha
+        internal const string RaceKey = "carrera";  // "1" mientras hay una carrera en marcha, "2" con un rally
         const int Channel = 0;
 
         internal CSteamID Lobby = CSteamID.Nil;
@@ -464,6 +465,7 @@ namespace ArtOfRallyMultiplayer
                     from.FinishMs = r.ReadInt32();
                     from.Areas = r.ReadInt32();
                     from.GarageReady = r.ReadBoolean();
+                    from.Repairing = r.ReadBoolean();
                     break;
                 case Msg.Ping:
                     float t = r.ReadSingle();
@@ -480,7 +482,7 @@ namespace ArtOfRallyMultiplayer
                     Error = "El anfitrión te ha expulsado de la sala.";
                     break;
                 case Msg.Setup:
-                    if (fromHost) OnHostSetup(r.ReadInt32());
+                    if (fromHost) OnHostSetup(r.ReadInt32(), (GameModeKind)r.ReadByte());
                     break;
                 case Msg.Plan:
                     if (fromHost) OnPlan(RacePlan.Read(r));
@@ -499,6 +501,21 @@ namespace ArtOfRallyMultiplayer
                     break;
                 case Msg.RaceInfo:
                     if (fromHost) OnRaceInfo(RacePlan.Read(r));
+                    break;
+                case Msg.RallyConditions:
+                    if (fromHost) OnRallyConditions(RallyConditions.Read(r));
+                    break;
+                case Msg.RallyState:
+                    if (fromHost) OnRallyState(RallyInfo.Read(r));
+                    break;
+                case Msg.Next:
+                    if (fromHost) OnNext(RacePlan.Read(r));
+                    break;
+                case Msg.ResultsShown:
+                    if (IsHost) OnResultsShown(from.Id, r.ReadInt32());
+                    break;
+                case Msg.NextIn:
+                    if (fromHost) OnNextIn(r.ReadInt32(), r.ReadSingle(), from.Rtt);
                     break;
                 case Msg.Again:
                     if (fromHost) OnAgain(r.ReadInt32());
@@ -563,6 +580,7 @@ namespace ArtOfRallyMultiplayer
                 w.Write(LocalFinishMs);
                 w.Write(LocalAreas());
                 w.Write(GarageReady);
+                w.Write(Repairing);
             });
         }
 
@@ -597,7 +615,7 @@ namespace ArtOfRallyMultiplayer
         /// <summary>El anfitrión publica en la sala cuántos pilotos hay y si están en carrera (lo ven los amigos).</summary>
         void PublishLobbyInfo()
         {
-            string n = Members().Count.ToString(), race = RaceActive ? "1" : "0";
+            string n = Members().Count.ToString(), race = InRally && !Rally.Over ? "2" : RaceActive ? "1" : "0";
             string key = Lobby.m_SteamID + "|" + n + "|" + race; // incluye la sala: se republica al cambiar de sala
             if (publishedInfo == key) return;
             publishedInfo = key;
