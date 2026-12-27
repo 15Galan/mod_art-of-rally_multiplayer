@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace ArtOfRallyMultiplayer
@@ -27,6 +28,32 @@ namespace ArtOfRallyMultiplayer
         public bool StagesForcedRandom => Area == RaceConditions.Random;
 
         internal RallyConditions() => SetStageCount(DefaultStages);
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write(Area); w.Write(CarClass); w.Write(Collisions); w.Write((byte)Damage);
+            w.Write((byte)Stages.Count);
+            foreach (var s in Stages) { w.Write(s.Scene); w.Write((byte)s.Way); w.Write(s.Weather); }
+        }
+
+        public static RallyConditions Read(BinaryReader r)
+        {
+            var c = new RallyConditions { Area = r.ReadInt32(), CarClass = r.ReadInt32(), Collisions = r.ReadBoolean(), Damage = r.ReadByte() };
+            int n = r.ReadByte();
+            if (n < 1 || n > MaxStages) throw new InvalidDataException("rally stages");
+            c.Stages.Clear();
+            for (int i = 0; i < n; i++)
+                c.Stages.Add(new RallyStage { Scene = r.ReadInt32(), Way = (RaceConditions.Direction)r.ReadByte(), Weather = r.ReadInt32() });
+            return c;
+        }
+
+        public RallyConditions Clone()
+        {
+            var c = new RallyConditions { Area = Area, CarClass = CarClass, Collisions = Collisions, Damage = Damage };
+            c.Stages.Clear();
+            foreach (var s in Stages) c.Stages.Add(new RallyStage { Scene = s.Scene, Way = s.Way, Weather = s.Weather });
+            return c;
+        }
 
         /// <summary>Añade tramos aleatorios al final o quita los últimos.</summary>
         internal void SetStageCount(int count)
