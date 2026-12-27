@@ -114,7 +114,7 @@ namespace ArtOfRallyMultiplayer
         Text liveHeader, liveSub, liveNote;
         readonly List<KitRow> liveRows = new List<KitRow>();
         KitList roomPlayers, roomFriends;
-        KitButton roomStart, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
+        KitButton roomQuick, roomRally, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave;
         readonly List<CSteamID> roomPlayerIds = new List<CSteamID>();
         readonly List<CSteamID> roomFriendIds = new List<CSteamID>();
         string roomNavKey;
@@ -136,8 +136,12 @@ namespace ArtOfRallyMultiplayer
             KitScreen.Space(col, 10f);
             roomStatus = Line(col, Kit.TextKind.Info, "", leftW, 60f);
             KitScreen.Space(col, 10f);
-            roomStart = KitButton.Create(col, "empezar carrera", HostBeginSetup);
+            // Modos de juego (anfitrión) y, separados por un hueco como en el menú principal, los
+            // ajustes de la sala.
+            roomQuick = KitButton.Create(col, "carrera rápida", HostBeginSetup);
+            roomRally = KitButton.Create(col, "rally por etapas", ShowRallyScreen);
             roomConditions = KitButton.Create(col, "ver condiciones", ShowConditionsScreen);
+            KitScreen.Space(col, 30f);
             roomInviteSteam = KitButton.Create(col, "invitar desde steam", OpenSteamInviteOverlay);
             roomAddBot = KitButton.Create(col, "añadir piloto de prueba", AddBot);
             roomClearBots = KitButton.Create(col, "quitar pilotos de prueba", ClearBots);
@@ -174,7 +178,7 @@ namespace ArtOfRallyMultiplayer
         {
             BuildRoomScreen();
             if (roomScreen.IsTop) return;
-            roomScreen.Push(IsHost ? roomStart.gameObject : roomInviteSteam.gameObject);
+            roomScreen.Push(IsHost ? roomQuick.gameObject : roomInviteSteam.gameObject);
         }
 
         void TickRoomScreen(float now)
@@ -244,13 +248,16 @@ namespace ArtOfRallyMultiplayer
 
             // Estado y acciones
             roomStatus.text = !string.IsNullOrEmpty(Error) ? Error
-                : host ? (members.Count < 2 ? "Invita al menos a un piloto para empezar." : "Cuando estéis todos, empieza la carrera: tú eliges el tramo.")
+                : host ? (members.Count < 2 ? "Invita al menos a un piloto para empezar." : "Cuando estéis todos, elige un modo de juego.")
                 : GuestHostChoosing ? "El anfitrión está eligiendo el tramo…"
                 : LiveRace != null ? "Hay una carrera en marcha: mira cómo va a la derecha."
                 : Plan != null ? ((Plan.Secret & RacePlan.SecretStage) != 0 ? "Tramo sorpresa: se desvela al cargar. ¡Elige coche!" : "Tramo elegido: " + Plan.StageName + ". ¡Elige coche!")
                 : "Esperando a que el anfitrión empiece la carrera…";
-            roomStart.gameObject.SetActive(host);
-            roomStart.SetEnabled(members.Count >= 2);
+            foreach (var mode in new[] { roomQuick, roomRally })
+            {
+                mode.gameObject.SetActive(host);
+                mode.SetEnabled(members.Count >= 2);
+            }
             roomConditions.gameObject.SetActive(!host && GuestHostChoosing);
             bool bots = BotsAllowed;
             roomAddBot.gameObject.SetActive(bots);
@@ -261,7 +268,7 @@ namespace ArtOfRallyMultiplayer
             // Navegación: izquierda (ajustes, pilotos, botones) y derecha (amigos).
             var left = new List<Selectable>();
             for (int i = 0; i < members.Count; i++) left.Add(roomPlayers.Rows[i]);
-            left.AddRange(new Selectable[] { roomStart, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave });
+            left.AddRange(new Selectable[] { roomQuick, roomRally, roomConditions, roomInviteSteam, roomAddBot, roomClearBots, roomLeave });
             var rightCol = new List<Selectable>();
             for (int i = 0; i < Friends.Count; i++) rightCol.Add(roomFriends.Rows[i]);
             var key = new System.Text.StringBuilder();
