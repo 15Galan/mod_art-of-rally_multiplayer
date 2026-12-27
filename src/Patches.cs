@@ -92,6 +92,24 @@ namespace ArtOfRallyMultiplayer
         }
     }
 
+    /// <summary>
+    /// Estampas de la pantalla de carga: en un rally, tu puesto en cada tramo terminado (el juego lo
+    /// sacaría de sus pilotos simulados, que en multijugador no corren).
+    /// </summary>
+    [HarmonyPatch(typeof(StageCardManager), "GetPlayerStandingForStage")]
+    internal static class StageCardStandingPatch
+    {
+        static void Postfix(int stageIndex, ref string __result)
+        {
+            try
+            {
+                var rank = Mp.I?.RallyStageRank(stageIndex);
+                if (rank != null) __result = rank;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Stage cards: " + e); }
+        }
+    }
+
     /// <summary>Se va a cargar el tramo.</summary>
     [HarmonyPatch(typeof(RallyManager), nameof(RallyManager.LoadFirstStage))]
     internal static class LoadStagePatch
