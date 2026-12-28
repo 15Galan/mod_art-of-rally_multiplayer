@@ -89,6 +89,8 @@ debe dar avisos. Con el juego abierto, hay que reiniciarlo para cargar la DLL nu
   - el de Unity en Linux: `~/.config/unity3d/Funselektor Labs/art of rally/Player.log`;
   - el de Unity en Windows:
     `%USERPROFILE%\AppData\LocalLow\Funselektor Labs\art of rally\Player.log`.
+- **Choques**: el registro apunta cada golpe con el tiempo de carrera, dónde estaba el otro coche y
+  las velocidades. Con los registros de dos jugadores se busca el mismo choque por ese tiempo.
 - **Actualización automática**: compila con `-p:Version=1.0.9` (o cualquier versión anterior
   a la última publicada) para que el mod la ofrezca al arrancar.
 - Todo se tiene que poder manejar con teclado y mando: el mod no usa el ratón.
@@ -124,6 +126,7 @@ nix shell nixpkgs#ilspycmd -c ilspycmd -p -o decompiled \
 | `src/Mp.Gui.cs`                                                                                 | Avisos y HUD de carrera (IMGUI con la fuente del juego)                                                                                           |
 | `src/Mp.cs`                                                                                     | Plan de carrera, salida sincronizada, clasificación, casillas de parrilla a lo largo de la carretera                                              |
 | `src/RemoteCar.cs`, `src/Mp.Remote.cs`                                                          | Coches remotos: prefab real + librea, sin scripts, Rigidbody cinemático interpolado                                                               |
+| `src/CarHits.cs`, `src/Mp.Hits.cs`                                                              | Choques: tu coche se queda con su parte del golpe, según las masas, y envía la suya al otro (mensaje `Hit`)                                       |
 | `src/StageTrack.cs`                                                                             | Progreso en el tramo con los waypoints del juego                                                                                                  |
 | `src/Patches.cs`                                                                                | Parches Harmony                                                                                                                                   |
 
