@@ -23,8 +23,8 @@ namespace ArtOfRallyMultiplayer
         const float SameHitWindow = 0.3f;
         /// <summary>Empuje hacia arriba que se permite en un choque, en veces tu peso.</summary>
         const float MaxLiftFactor = 1.5f;
-        /// <summary>Tiempo mínimo entre dos entradas del registro.</summary>
-        const float LogInterval = 1f;
+        /// <summary>Un contacto dura varios pasos de física: los de este tiempo (s) van en una línea del registro.</summary>
+        const float LogInterval = 0.25f;
 
         sealed class Pending
         {
@@ -32,8 +32,17 @@ namespace ArtOfRallyMultiplayer
             public int Points;
         }
 
+        /// <summary>Golpes del mismo tipo y con el mismo coche que irán juntos al registro.</summary>
+        sealed class Tally
+        {
+            public string Start;    // tiempo de carrera y situación de los coches en el primero
+            public float FlushAt, Sum, Max;
+            public int Count;
+        }
+
         Rigidbody body;
-        float nextLogAt;
+        readonly Dictionary<(ulong Owner, string Kind), Tally> tallies = new Dictionary<(ulong Owner, string Kind), Tally>();
+        readonly List<(ulong Owner, string Kind)> flushed = new List<(ulong Owner, string Kind)>();
         readonly Dictionary<ulong, float> lastLocalHit = new Dictionary<ulong, float>();
         readonly Dictionary<ulong, float> remoteHitUntil = new Dictionary<ulong, float>();
         readonly Dictionary<ulong, Pending> pending = new Dictionary<ulong, Pending>();
@@ -50,7 +59,7 @@ namespace ArtOfRallyMultiplayer
             var tag = other ? other.GetComponent<RemoteCarTag>() : null;
             if (!tag) return;
             Vector3 j = c.impulse;
-            if (j.magnitude < MinImpulse) return;
+            if (j.magnitude < MinImpulse) { Log(tag.Owner, "too light to share", j); return; }
             // El signo de Collision.impulse no es fiable: el golpe que recibes te aleja del otro coche.
             if (Vector3.Dot(j, body.worldCenterOfMass - other.worldCenterOfMass) < 0f) j = -j;
             Vector3 point = ContactPoint(c);
@@ -73,6 +82,7 @@ namespace ArtOfRallyMultiplayer
             if (remoteHitUntil.TryGetValue(tag.Owner, out float until) && now < until)
             {
                 body.AddForceAtPosition(-j, point, ForceMode.Impulse);
+                Log(tag.Owner, "cancelled (already received)", j);
                 return;
             }
 
@@ -92,13 +102,14 @@ namespace ArtOfRallyMultiplayer
         /// <summary>Envía una vez por fotograma lo acumulado en los pasos de física.</summary>
         void Update()
         {
+            FlushLog(false);
             if (pending.Count == 0) return;
             foreach (var kv in pending)
             {
                 var p = kv.Value;
                 if (p.Points == 0) continue;
                 Mp.I?.SendHit(kv.Key, p.Impulse, p.PointSum / p.Points);
-                Log($"Hit sent: {p.Impulse.magnitude:F0} N·s (masses {body.mass:F0} kg and {OtherMass(kv.Key):F0} kg).");
+                Log(kv.Key, "sent", p.Impulse);
             }
             pending.Clear();
         }
@@ -110,26 +121,59 @@ namespace ArtOfRallyMultiplayer
             float now = Time.realtimeSinceStartup;
             if (lastLocalHit.TryGetValue(owner, out float at) && now - at < SameHitWindow)
             {
-                Log($"Hit received and ignored (also seen here): {impulse.magnitude:F0} N·s.");
+                Log(owner, "received and ignored (also seen here)", impulse);
                 return;
             }
             body.AddForceAtPosition(impulse, transform.TransformPoint(localPoint), ForceMode.Impulse);
             remoteHitUntil[owner] = now + SameHitWindow;
-            Log($"Hit received: {impulse.magnitude:F0} N·s.");
+            Log(owner, "received", impulse);
         }
 
-        float OtherMass(ulong owner)
+        void OnDisable() => FlushLog(true);
+
+        void Log(ulong owner, string kind, Vector3 impulse)
         {
+            if (!tallies.TryGetValue((owner, kind), out var t))
+                tallies[(owner, kind)] = t = new Tally { Start = Situation(owner), FlushAt = Time.realtimeSinceStartup + LogInterval };
+            t.Sum += impulse.magnitude;
+            t.Max = Mathf.Max(t.Max, impulse.magnitude);
+            t.Count++;
+        }
+
+        void FlushLog(bool all)
+        {
+            if (tallies.Count == 0) return;
+            float now = Time.realtimeSinceStartup;
+            foreach (var kv in tallies)
+            {
+                var t = kv.Value;
+                if (!all && now < t.FlushAt) continue;
+                Plugin.Log.LogInfo($"{t.Start}: hit {kv.Key.Kind}, {t.Sum:F0} N·s in {t.Count} (max {t.Max:F0}).");
+                flushed.Add(kv.Key);
+            }
+            foreach (var k in flushed) tallies.Remove(k);
+            flushed.Clear();
+        }
+
+        /// <summary>
+        /// Tiempo de carrera y situación de los dos coches. El reloj arranca a la vez para todos: sirve
+        /// para encontrar el mismo choque en el registro (y el vídeo) del otro.
+        /// </summary>
+        string Situation(ulong owner)
+        {
+            int ms = 0;
+            try { ms = GameEntryPoint.EventManager.stageTimerManager.GetStageTimeMSInt(); } catch { }
+            string text = $"[{ms / 60000}:{ms / 1000 % 60:00}.{ms % 1000:000}] ";
             var mp = Mp.I;
-            return mp != null && mp.Peers.TryGetValue(owner, out var peer) && peer.Car != null && peer.Car.Root
-                ? peer.Car.Root.GetComponent<Rigidbody>().mass : 0f;
-        }
-
-        void Log(string text)
-        {
-            if (Time.realtimeSinceStartup < nextLogAt) return;
-            nextLogAt = Time.realtimeSinceStartup + LogInterval;
-            Plugin.Log.LogInfo(text);
+            if (mp == null || !mp.Peers.TryGetValue(owner, out var peer)) return text + "?";
+            text += peer.Name;
+            var root = peer.Car != null ? peer.Car.Root : null;
+            var other = root ? root.GetComponent<Rigidbody>() : null;
+            if (!other) return text;
+            Vector3 d = transform.InverseTransformPoint(other.position);
+            float theirs = peer.Buffer.Count > 0 ? peer.Buffer[peer.Buffer.Count - 1].Velocity.magnitude : 0f;
+            return text + $" at {d.z:+0.0;-0.0} m ahead, {d.x:+0.0;-0.0} m right; {body.velocity.magnitude * 3.6f:F0} km/h vs {theirs * 3.6f:F0} km/h; "
+                + $"{body.mass:F0} kg vs {other.mass:F0} kg; ping {peer.Rtt * 1000f:F0} ms";
         }
 
         static Vector3 ContactPoint(Collision c)
