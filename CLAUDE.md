@@ -22,6 +22,10 @@ para trabajar como lo hacemos.
   - con commits atómicos;
   - en Conventional Commits, en español, sin el número del *issue* en el título;
   - **sin `Co-Authored-By`**.
+- Si ya existe una rama para el *issue*, trabaja en ella: no crees otra, aunque sea para
+  cambiarle el nombre. Si te piden crearla, avisa de que ya existe.
+- No unas `dev` a una rama sin terminar. Al terminarla, si tiene conflictos con `dev`, se une `dev`
+  a la rama (no la rama a una copia de `dev`), y solo si te lo piden.
 - **Nunca** hagas *push* a `dev` ni a `master`, ni unas ramas, ni apruebes *pull requests*:
   - sube la rama y abre la *pull request* contra `dev` con `gh pr create`, con `Closes #N`;
   - la revisa y aprueba otra persona.

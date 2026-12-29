@@ -180,7 +180,11 @@ preguntar al otro:
    mismo. Solo se coge un *issue* aprobado que no tenga a nadie asignado.
 4. **Una rama por *issue***, desde `dev`, con su número: `feat/22-rally-por-etapas`,
    `fix/21-colisiones`.
-5. **La *pull request*** va contra `dev`, con `Closes #N` en la descripción: al unirla, el *issue*
+   - Si ya existe, se trabaja en ella: no se crea otra, aunque sea para cambiarle el nombre.
+   - Mientras no esté terminada, no se le une `dev`: no lo necesita para avanzar.
+5. **Al terminarla**, si tiene conflictos con `dev`, se une `dev` a la rama («Merge branch 'dev'
+   into fix/21-colisiones»), no la rama a una copia de `dev`.
+6. **La *pull request*** va contra `dev`, con `Closes #N` en la descripción: al unirla, el *issue*
    se cierra solo y pasa a 🟢 Completado.
 
 ### Antes de trabajar
