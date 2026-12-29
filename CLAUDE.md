@@ -20,8 +20,7 @@ para trabajar como lo hacemos.
 - Al empezar un *issue*, asígnaselo a quien te lo pide y pásalo a 🟡 Completando en el tablero.
 - Cada cambio va en su rama desde `dev`, con el número de su *issue* (`fix/21-colisiones`):
   - con commits atómicos;
-  - en Conventional Commits, en español;
-  - con el número del *issue* al final del título: `fix(colisiones): … (#21)`;
+  - en Conventional Commits, en español, sin el número del *issue* en el título;
   - **sin `Co-Authored-By`**.
 - **Nunca** hagas *push* a `dev` ni a `master`, ni unas ramas, ni apruebes *pull requests*:
   - sube la rama y abre la *pull request* contra `dev` con `gh pr create`, con `Closes #N`;
