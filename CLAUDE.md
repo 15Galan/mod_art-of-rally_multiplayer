@@ -20,9 +20,14 @@ para trabajar como lo hacemos.
 - Al empezar un *issue*, asígnaselo a quien te lo pide y pásalo a 🟡 Completando en el tablero.
 - Cada cambio va en su rama desde `dev`, con el número de su *issue* (`fix/21-colisiones`):
   - con commits atómicos;
-  - en Conventional Commits, en español;
-  - con el número del *issue* al final del título: `fix(colisiones): … (#21)`;
+  - en Conventional Commits, en español, sin el número del *issue* en el título;
   - **sin `Co-Authored-By`**.
+- Si ya existe una rama para el *issue*, trabaja en ella: no crees otra, aunque sea para
+  cambiarle el nombre. Si te piden crearla, avisa de que ya existe.
+- No unas `dev` a una rama sin terminar.
+- Al terminar una rama, se une a `dev` desde su *pull request*. Si antes tiene conflictos con
+  `dev`, se trae `dev` a la rama (`git merge dev` desde ella), solo si te lo piden. Nunca crees una
+  rama nueva desde `dev` para unirle la del *issue*.
 - **Nunca** hagas *push* a `dev` ni a `master`, ni unas ramas, ni apruebes *pull requests*:
   - sube la rama y abre la *pull request* contra `dev` con `gh pr create`, con `Closes #N`;
   - la revisa y aprueba otra persona.

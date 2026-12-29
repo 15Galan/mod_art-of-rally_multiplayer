@@ -31,8 +31,7 @@ request*, la rama se prueba en el juego.
 
 - [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en español:
   `feat(espectador): …`, `fix(sala): …`, `docs: …`.
-- Si el commit es de un *issue* o una *pull request*, termina con su número entre paréntesis:
-  `docs(crossplay): idea propuesta para la v2.0 (#1)`.
+- Sin el número del *issue* en el título: ya está en el nombre de la rama.
 - El cuerpo explica el porqué, no solo el qué.
 - Sin líneas `Co-Authored-By`.
 
@@ -181,8 +180,12 @@ preguntar al otro:
    mismo. Solo se coge un *issue* aprobado que no tenga a nadie asignado.
 4. **Una rama por *issue***, desde `dev`, con su número: `feat/22-rally-por-etapas`,
    `fix/21-colisiones`.
-5. **Los commits lo mencionan** al final del título: `fix(colisiones): reparte el golpe según la
-   masa (#21)`.
+   - Si ya existe, se trabaja en ella: no se crea otra, aunque sea para cambiarle el nombre.
+   - Mientras no esté terminada, no se le une `dev`: no lo necesita para avanzar.
+5. **Al terminarla, se une a `dev`** desde su *pull request*. Si antes tiene conflictos con `dev`,
+   se traen los cambios de `dev` a la rama (`git merge dev` desde la rama: «Merge branch 'dev'
+   into fix/21-colisiones») y se resuelven ahí. Nunca se crea una rama nueva desde `dev` para
+   unirle la del *issue*.
 6. **La *pull request*** va contra `dev`, con `Closes #N` en la descripción: al unirla, el *issue*
    se cierra solo y pasa a 🟢 Completado.
 
