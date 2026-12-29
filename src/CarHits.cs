@@ -25,6 +25,13 @@ namespace ArtOfRallyMultiplayer
         const float MaxLiftFactor = 1.5f;
         /// <summary>Un contacto dura varios pasos de física: los de este tiempo (s) van en una línea del registro.</summary>
         const float LogInterval = 0.25f;
+        /// <summary>
+        /// Cambio de velocidad (m/s) que pueden darte como mucho los golpes que llegan de un mismo coche
+        /// en <see cref="RemoteHitWindow"/>: un contacto largo llega en muchos golpes seguidos, y
+        /// sumados te lanzaban por los aires.
+        /// </summary>
+        const float MaxRemoteDeltaV = 5f;
+        const float RemoteHitWindow = 0.5f;
 
         sealed class Pending
         {
@@ -45,6 +52,7 @@ namespace ArtOfRallyMultiplayer
         readonly List<(ulong Owner, string Kind)> flushed = new List<(ulong Owner, string Kind)>();
         readonly Dictionary<ulong, float> lastLocalHit = new Dictionary<ulong, float>();
         readonly Dictionary<ulong, float> remoteHitUntil = new Dictionary<ulong, float>();
+        readonly Dictionary<ulong, (float Since, float DeltaV)> remoteBudget = new Dictionary<ulong, (float Since, float DeltaV)>();
         readonly Dictionary<ulong, Pending> pending = new Dictionary<ulong, Pending>();
 
         void Awake() => body = GetComponent<Rigidbody>();
@@ -124,8 +132,23 @@ namespace ArtOfRallyMultiplayer
                 Log(owner, "received and ignored (also seen here)", impulse);
                 return;
             }
-            body.AddForceAtPosition(impulse, transform.TransformPoint(localPoint), ForceMode.Impulse);
             remoteHitUntil[owner] = now + SameHitWindow;
+
+            // Como mucho MaxRemoteDeltaV entre todos los golpes de este coche en la ventana.
+            float mass = Mathf.Max(1f, body.mass);
+            if (!remoteBudget.TryGetValue(owner, out var budget) || now - budget.Since > RemoteHitWindow)
+                budget = (now, 0f);
+            float dv = impulse.magnitude / mass, allowed = Mathf.Max(0f, MaxRemoteDeltaV - budget.DeltaV);
+            if (dv > allowed)
+            {
+                Log(owner, "received and limited (part dropped)", impulse * (1f - allowed / dv));
+                impulse *= allowed / dv;
+                dv = allowed;
+            }
+            remoteBudget[owner] = (budget.Since, budget.DeltaV + dv);
+            if (dv <= 0f) return;
+
+            body.AddForceAtPosition(impulse, transform.TransformPoint(localPoint), ForceMode.Impulse);
             Log(owner, "received", impulse);
         }
 

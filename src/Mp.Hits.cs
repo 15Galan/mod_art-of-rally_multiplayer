@@ -10,9 +10,6 @@ namespace ArtOfRallyMultiplayer
     /// </summary>
     public sealed partial class Mp
     {
-        /// <summary>Golpe más fuerte que se acepta (N·s): lo que llegue por encima se recorta.</summary>
-        const float MaxHitImpulse = 30000f;
-
         /// <summary>Envía al dueño del coche con el que has chocado su parte del golpe.</summary>
         internal void SendHit(ulong owner, Vector3 impulse, Vector3 localPoint)
         {
@@ -37,7 +34,7 @@ namespace ArtOfRallyMultiplayer
                 throw new InvalidDataException("hit");
             var car = ExistingEventManager()?.playerManager?.PlayerObject;
             var hits = car ? car.GetComponent<LocalCarHits>() : null;
-            if (hits) hits.ApplyRemoteHit(from.Id.m_SteamID, Vector3.ClampMagnitude(impulse, MaxHitImpulse), point);
+            if (hits) hits.ApplyRemoteHit(from.Id.m_SteamID, impulse, point); // se limita al aplicarlo
         }
 
         /// <summary>
