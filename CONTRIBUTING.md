@@ -182,8 +182,10 @@ preguntar al otro:
    `fix/21-colisiones`.
    - Si ya existe, se trabaja en ella: no se crea otra, aunque sea para cambiarle el nombre.
    - Mientras no esté terminada, no se le une `dev`: no lo necesita para avanzar.
-5. **Al terminarla**, si tiene conflictos con `dev`, se une `dev` a la rama («Merge branch 'dev'
-   into fix/21-colisiones»), no la rama a una copia de `dev`.
+5. **Al terminarla, se une a `dev`** desde su *pull request*. Si antes tiene conflictos con `dev`,
+   se traen los cambios de `dev` a la rama (`git merge dev` desde la rama: «Merge branch 'dev'
+   into fix/21-colisiones») y se resuelven ahí. Nunca se crea una rama nueva desde `dev` para
+   unirle la del *issue*.
 6. **La *pull request*** va contra `dev`, con `Closes #N` en la descripción: al unirla, el *issue*
    se cierra solo y pasa a 🟢 Completado.
 
