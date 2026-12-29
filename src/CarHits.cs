@@ -134,6 +134,9 @@ namespace ArtOfRallyMultiplayer
             }
             remoteHitUntil[owner] = now + SameHitWindow;
 
+            // En horizontal: el golpe empuja y puede hacerte girar, pero no volcar ni levantarte.
+            impulse = Vector3.ProjectOnPlane(impulse, Vector3.up);
+
             // Como mucho MaxRemoteDeltaV entre todos los golpes de este coche en la ventana.
             float mass = Mathf.Max(1f, body.mass);
             if (!remoteBudget.TryGetValue(owner, out var budget) || now - budget.Since > RemoteHitWindow)
@@ -148,7 +151,10 @@ namespace ArtOfRallyMultiplayer
             remoteBudget[owner] = (budget.Since, budget.DeltaV + dv);
             if (dv <= 0f) return;
 
-            body.AddForceAtPosition(impulse, transform.TransformPoint(localPoint), ForceMode.Impulse);
+            // A la altura del centro de masas: un golpe por debajo o por encima de él te haría volcar.
+            Vector3 com = body.worldCenterOfMass;
+            Vector3 arm = Vector3.ProjectOnPlane(transform.TransformPoint(localPoint) - com, Vector3.up);
+            body.AddForceAtPosition(impulse, com + arm, ForceMode.Impulse);
             Log(owner, "received", impulse);
         }
 
